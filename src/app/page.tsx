@@ -102,29 +102,24 @@ type SpeechRecognitionLike = {
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
-const pageArtwork: Record<Page, { image: string; kicker: string; description: string }> = {
+const pageCopy: Record<Page, { kicker: string; description: string }> = {
   dashboard: {
-    image: "/images/dashboard-scene.svg",
     kicker: "Smart City · Live overview",
     description: "Sensor, akses, dan kondisi kawasan dalam satu pandangan.",
   },
   control: {
-    image: "/images/control-scene.svg",
     kicker: "ESP32 · Device control",
     description: "Pilih otomatis dari sensor atau ambil kendali dari web.",
   },
   messages: {
-    image: "/images/messages-scene.svg",
     kicker: "Sensor · Alert center",
     description: "Peringatan membantu Anda merespons perubahan kondisi lebih cepat.",
   },
   chat: {
-    image: "/images/chat-scene.svg",
     kicker: "AI · Sensor assistant",
     description: "Tanyakan kondisi terkini perangkat dan sensor ESP32.",
   },
   gallery: {
-    image: "/images/dashboard-scene.svg",
     kicker: "NOVENTRA · Project gallery",
     description: "Dokumentasi prototipe Smart Home & City dan tim Kelompok 3.",
   },
@@ -259,7 +254,7 @@ function AuthenticationScreen({
   };
 
   return (
-    <main className="grid-lines flex min-h-screen items-center justify-center px-5 py-10">
+    <main className="grid-lines auth-screen flex min-h-screen items-center justify-center px-5 py-10">
       <section className="w-full max-w-md rounded-3xl border border-white/[0.08] bg-[#101714]/95 p-7 shadow-2xl sm:p-9">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#b7f36b] text-[#121a10]">
@@ -430,8 +425,8 @@ function SplashScreen() {
 
 function GalleryContent() {
   return (
-    <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-3xl border border-[#b7f36b]/15 bg-[linear-gradient(125deg,rgba(183,243,107,0.09),rgba(16,23,20,0.96)_52%,rgba(131,201,255,0.07))] p-6 sm:p-8">
+    <div className="gallery-page-layout space-y-8">
+      <section className="gallery-intro-panel relative overflow-hidden rounded-3xl border border-[#b7f36b]/15 bg-[linear-gradient(125deg,rgba(183,243,107,0.09),rgba(16,23,20,0.96)_52%,rgba(131,201,255,0.07))] p-6 sm:p-8">
         <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#b7f36b]/[0.07] blur-3xl" />
         <div className="relative grid gap-8 xl:grid-cols-[1.3fr_0.7fr]">
           <div>
@@ -444,6 +439,7 @@ function GalleryContent() {
             <p className="mt-2 text-sm font-medium text-[#dce5de]">
               Smart Home &amp; City Monitoring System
             </p>
+            <p className="mt-2 text-xs leading-5 text-[#64748b]">{pageCopy.gallery.description}</p>
             <p className="mt-5 max-w-3xl text-sm leading-7 text-[#aab5ad]">
               Noventra menggabungkan prototipe kawasan kota dengan sensor dan
               aktuator berbasis ESP32. Data suhu dan kelembapan, kondisi parkir,
@@ -506,7 +502,7 @@ function GalleryContent() {
             {projectImages.length} foto dokumentasi
           </span>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+        <div className="gallery-photo-grid grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           {projectImages.map((item, index) => (
             <article
               key={item.image}
@@ -538,7 +534,7 @@ function GalleryContent() {
           <p className="text-[10px] font-semibold tracking-[0.18em] text-[#9daa9f]">DI BALIK NOVENTRA</p>
           <h2 className="mt-1 text-xl font-semibold">Anggota Kelompok 3</h2>
           <p className="mt-1 text-xs leading-5 text-[#89968e]">
-            Tim pengembang proyek IoT Noventra · Fakultas Teknik Informasi.
+            Tim pengembang proyek IoT Noventra · Fakultas Teknologi Informasi.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -570,7 +566,7 @@ function GalleryContent() {
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-5 py-4">
           <div>
             <p className="text-xs font-semibold text-[#dce5de]">NOVENTRA · Proyek IoT Kelompok 3</p>
-            <p className="mt-1 text-[10px] text-[#89968e]">Fakultas Teknik Informasi</p>
+            <p className="mt-1 text-[10px] text-[#89968e]">Fakultas Teknologi Informasi</p>
           </div>
           <span className="rounded-full border border-[#b7f36b]/15 bg-[#b7f36b]/[0.05] px-3 py-1.5 text-[10px] text-[#c7fa8f]">
             Smart Home &amp; City
@@ -578,27 +574,6 @@ function GalleryContent() {
         </div>
       </section>
     </div>
-  );
-}
-
-function PageArtwork({ page }: { page: Page }) {
-  const artwork = pageArtwork[page];
-
-  return (
-    <article className="relative mb-6 min-h-[150px] overflow-hidden rounded-2xl border border-white/[0.09] bg-[#101714]">
-      <Image
-        src={artwork.image}
-        alt=""
-        fill
-        sizes="(max-width: 768px) 100vw, 80vw"
-        className="object-cover object-center opacity-75"
-      />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#0b110e] via-[#0b110e]/75 to-transparent" />
-      <div className="relative flex min-h-[150px] max-w-xl flex-col justify-center p-5 sm:p-7">
-        <p className="text-[10px] font-semibold tracking-[0.2em] text-[#c7fa8f]">{artwork.kicker}</p>
-        <p className="mt-2 text-sm leading-6 text-[#dce5de] sm:text-base">{artwork.description}</p>
-      </div>
-    </article>
   );
 }
 
@@ -659,19 +634,17 @@ function MetricCard({
 }) {
   return (
     <article className="rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 transition hover:border-white/[0.15]">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-[#98a49d]">{label}</p>
-          <div className="mt-4 flex items-baseline gap-1.5">
-            <span className="text-3xl font-semibold tracking-tight text-white">{value}</span>
-            <span className="text-sm text-[#98a49d]">{unit}</span>
-          </div>
-        </div>
-        <span className={`rounded-xl bg-white/[0.05] p-2.5 ${accent}`}>
+      <div className="metric-card-heading">
+        <p className="metric-card-label">{label}</p>
+        <span className={`metric-card-icon ${accent}`}>
           <Icon size={19} strokeWidth={1.8} />
         </span>
       </div>
-      <p className="mt-4 border-t border-white/[0.06] pt-3 text-xs text-[#8c9991]">{detail}</p>
+      <div className="metric-card-reading">
+        <span className="metric-card-value">{value}</span>
+        <span className="metric-card-unit">{unit}</span>
+      </div>
+      <p className="metric-card-detail">{detail}</p>
     </article>
   );
 }
@@ -705,6 +678,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [messagesLoaded, setMessagesLoaded] = useState(false);
   const [chatEntries, setChatEntries] = useState<ChatEntry[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
@@ -725,6 +699,36 @@ export default function Home() {
     const timer = window.setTimeout(() => setShowSplash(false), 5000);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    const root = document.querySelector(".app-shell");
+    if (
+      !root ||
+      !("IntersectionObserver" in window) ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    root.classList.add("reveal-ready");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08 },
+    );
+
+    root.querySelectorAll("article").forEach((article) => observer.observe(article));
+    return () => {
+      observer.disconnect();
+      root.classList.remove("reveal-ready");
+    };
+  }, [page, currentUser, dashboardLoading, authLoading, showSplash]);
 
   useEffect(() => {
     let active = true;
@@ -801,6 +805,7 @@ export default function Home() {
       setDeviceCommands(commandData);
       setMessages(messagesData.messages);
       setUnreadCount(messagesData.unreadCount);
+      setMessagesLoaded(true);
       setOnline(true);
       setError("");
     } catch (cause) {
@@ -1161,7 +1166,7 @@ export default function Home() {
 
   if (authLoading) {
     return (
-      <main className="grid-lines flex min-h-screen items-center justify-center px-5">
+      <main className="grid-lines status-screen flex min-h-screen items-center justify-center px-5">
         <div className="flex items-center gap-3 text-sm text-[#aab5ad]">
           <LoaderCircle size={18} className="animate-spin text-[#b7f36b]" />
           Memeriksa sesi akun...
@@ -1193,7 +1198,7 @@ export default function Home() {
 
   if (dashboardLoading) {
     return (
-      <main className="grid-lines flex min-h-screen items-center justify-center px-5">
+      <main className="grid-lines status-screen flex min-h-screen items-center justify-center px-5">
         <div className="flex flex-col items-center gap-4 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#b7f36b]/10 text-[#b7f36b]">
             <LoaderCircle size={26} className="animate-spin" />
@@ -1208,7 +1213,7 @@ export default function Home() {
   }
 
   return (
-    <main className="grid-lines min-h-screen">
+    <main className="grid-lines app-shell min-h-screen">
       {showSplash && (
         <section
           className="intro-screen fixed inset-0 z-[100] overflow-hidden bg-[#080d0a]"
@@ -1389,23 +1394,23 @@ export default function Home() {
 
         <div className="flex min-h-screen min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex min-h-[76px] items-center justify-between border-b border-white/[0.07] bg-[#090e0c]/85 px-4 backdrop-blur-xl sm:px-8">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <button
                 onClick={() => setMobileMenuOpen(true)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] text-[#b8c4bb] hover:bg-white/[0.05] lg:hidden"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] text-[#b8c4bb] hover:bg-white/[0.05] lg:hidden"
                 aria-label="Buka menu"
               >
                 <Menu size={18} />
               </button>
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#b7f36b] text-[#121a10] lg:hidden">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#b7f36b] text-[#121a10] lg:hidden">
                 <Activity size={19} />
               </span>
-              <div>
-                <p className="text-sm font-semibold">{pageTitle}</p>
-                <p className="mt-0.5 text-[11px] text-[#839087]">Smart Home &amp; City · Monitoring System</p>
+              <div className="min-w-0">
+                <p className="mobile-header-title truncate text-sm font-semibold">{pageTitle}</p>
+                <p className="mobile-header-subtitle mt-0.5 text-[11px] text-[#839087]">Smart Home &amp; City · Monitoring System</p>
               </div>
             </div>
-            <div className="flex items-center gap-2 sm:gap-4">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-4">
               <span className="hidden items-center gap-2 rounded-full border border-white/[0.08] px-3 py-1.5 text-xs text-[#adb8b0] sm:flex">
                 {online ? <Wifi size={14} className="text-[#b7f36b]" /> : <WifiOff size={14} className="text-[#f5a76e]" />}
                 {online ? "Sistem online" : "Offline"}
@@ -1416,10 +1421,25 @@ export default function Home() {
                 </span>
                 {currentUser.email}
               </span>
+              <details className="mobile-profile sm:hidden">
+                <summary
+                  className="mobile-profile-trigger"
+                  aria-label="Lihat profil pengguna"
+                  title="Lihat profil pengguna"
+                >
+                  {currentUser.role === "admin" ? "A" : "P"}
+                </summary>
+                <div className="mobile-profile-popover">
+                  <p className="mobile-profile-email">{currentUser.email}</p>
+                  <span className="mobile-profile-role">
+                    {currentUser.role === "admin" ? "Admin" : "Public"}
+                  </span>
+                </div>
+              </details>
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.08] px-2.5 text-xs text-[#c3d2c7] hover:bg-white/[0.05]"
+                className="action-danger inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.08] px-2.5 text-xs text-[#c3d2c7] hover:bg-white/[0.05]"
                 aria-label="Keluar dari akun"
               >
                 <LogOut size={14} />
@@ -1428,10 +1448,10 @@ export default function Home() {
             </div>
           </header>
 
-          <section className={`px-5 py-7 sm:px-8 sm:py-9 ${page === "chat" ? "flex flex-1 flex-col" : ""}`}>
+          <section className={`${page}-page page-content px-5 py-7 sm:px-8 sm:py-9 ${page === "chat" ? "flex flex-1 flex-col" : ""}`}>
             <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-xs font-medium tracking-[0.16em] text-[#9daa9f]">{page === "messages" ? "PUSAT NOTIFIKASI" : page === "chat" ? "ASISTEN SENSOR" : page === "gallery" ? "CERITA PROYEK" : "MONITORING PERANGKAT"}</p>
+                <p className="text-xs font-medium tracking-[0.16em] text-[#9daa9f]">{pageCopy[page].kicker}</p>
                 <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-[30px]">
                   {page === "dashboard" ? <>Kondisi <span className="text-[#b7f36b]">saat ini</span></> : page === "control" ? <>Kontrol <span className="text-[#b7f36b]">perangkat</span></> : page === "messages" ? <>Pesan <span className="text-[#b7f36b]">sensor</span></> : page === "gallery" ? <>Galeri <span className="text-[#b7f36b]">Noventra</span></> : <>Chatbot <span className="text-[#b7f36b]">Gen AI</span></>}
                 </h1>
@@ -1439,12 +1459,10 @@ export default function Home() {
                   {page === "dashboard" ? "Ringkasan sensor dan aktivitas ESP32 secara realtime." : page === "control" ? currentUser.role === "admin" ? "Kendalikan lampu jalan LDR." : "Kendalikan LED RGB rumah dan servo suhu DHT11." : page === "messages" ? "Baca dan kelola peringatan yang dikirim dari sensor ESP32." : page === "gallery" ? "Kenali visi proyek, dokumentasi maket, dan anggota tim Kelompok 3." : "Tanya kondisi ESP32; data terbaru dibaca langsung sebelum AI menjawab."}
                 </p>
               </div>
-              <button onClick={() => void refresh()} className="flex items-center gap-2 rounded-xl border border-white/[0.1] px-3.5 py-2.5 text-xs text-[#c2ccc5] transition hover:bg-white/[0.05]">
+              <button onClick={() => void refresh()} className="action-secondary flex items-center gap-2 rounded-xl border border-white/[0.1] px-3.5 py-2.5 text-xs text-[#c2ccc5] transition hover:bg-white/[0.05]">
                 <RefreshCw size={14} /> Perbarui data
               </button>
             </div>
-
-            <PageArtwork page={page} />
 
             {error && (
               <div className="mb-5 flex items-center gap-2 rounded-xl border border-[#f5a76e]/20 bg-[#f5a76e]/[0.07] px-4 py-3 text-xs text-[#f3b58a]">
@@ -1454,40 +1472,45 @@ export default function Home() {
 
             {page === "dashboard" ? (
               <>
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#101714]/90 px-5 py-4">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b7f36b]/10 text-[#b7f36b]"><Radio size={19} /></span>
-                    <div><p className="text-sm font-medium">ESP32 Smart City</p><p className="mt-1 text-xs text-[#87948b]">ID perangkat · esp32-smart-city</p></div>
-                  </div>
-                  <div className="flex items-center gap-3">
+                <section className="dashboard-overview">
+                  <div className="dashboard-device-summary">
+                    <div className="dashboard-device-heading">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#b7f36b]/10 text-[#b7f36b]"><Radio size={20} /></span>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#15803d]">Live overview · Smart City</p>
+                        <h2 className="mt-1 text-lg font-semibold">ESP32 Smart City</h2>
+                        <p className="mt-1 text-xs text-[#87948b]">ID perangkat · esp32-smart-city</p>
+                      </div>
+                    </div>
                     <StatusPill active={online && Boolean(latest)} onText="TERHUBUNG" offText="MENUNGGU DATA" />
-                    <span className="hidden text-xs text-[#849188] sm:block">{latest ? `Update ${formatTime(latest.recordedAt)}` : "Belum ada data"}</span>
+                    <p className="dashboard-overview-copy">{pageCopy.dashboard.description}</p>
+                    <p className="dashboard-last-update">{latest ? `Pembaruan terakhir ${formatTime(latest.recordedAt)}` : "Belum ada data sensor"}</p>
                   </div>
-                </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="dashboard-metrics-grid">
                   <MetricCard label="Suhu udara" value={latest?.temperatureC == null ? "--" : latest.temperatureC.toFixed(1)} unit="°C" icon={Thermometer} detail="Sensor DHT11 · GPIO4" />
                   <MetricCard label="Kelembapan" value={latest?.humidityPercent == null ? "--" : latest.humidityPercent.toFixed(0)} unit="%" icon={Droplets} detail="Sensor DHT11 · GPIO4" accent="text-[#83c9ff]" />
                   <MetricCard label="Parkir terisi" value={String(occupied)} unit="/ 3 slot" icon={CarFront} detail={`${3 - occupied} slot tersedia`} accent="text-[#d3b8ff]" />
                   <MetricCard label="Level air" value={latest ? String(latest.waterLevelRaw) : "--"} unit="ADC" icon={CloudRain} detail={latest?.floodDetected ? "Peringatan · banjir terdeteksi" : "Sensor water level · GPIO35"} accent={latest?.floodDetected ? "text-[#ff896f]" : "text-[#83c9ff]"} />
-                </div>
+                  </div>
+                </section>
 
-                <div className="mt-5 grid gap-5 xl:grid-cols-[1.65fr_1fr]">
-                  <article className="rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
+                <div className="dashboard-details">
+                  <article className="dashboard-chart-card rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div><h2 className="text-sm font-semibold">Tren suhu &amp; kelembapan</h2><p className="mt-1 text-xs text-[#89968e]">Maksimal 50 pembacaan terakhir</p></div>
                       <div className="flex gap-4 text-[11px]"><span className="flex items-center gap-1.5 text-[#b7f36b]"><span className="h-2 w-2 rounded-full bg-[#b7f36b]" /> Suhu °C</span><span className="flex items-center gap-1.5 text-[#83c9ff]"><span className="h-2 w-2 rounded-full bg-[#83c9ff]" /> Kelembapan %</span></div>
                     </div>
-                    <div className="mt-6 h-[250px]">
+                    <div className="dashboard-chart-plot">
                       {chartData.length ? (
                         <ResponsiveContainer width="100%" height="100%">
                           <LineChart data={chartData} margin={{ top: 4, right: 6, left: -20, bottom: 0 }}>
-                            <CartesianGrid stroke="rgba(255,255,255,0.07)" strokeDasharray="3 5" vertical={false} />
-                            <XAxis dataKey="time" tick={{ fill: "#829087", fontSize: 10 }} tickLine={false} axisLine={false} minTickGap={34} />
-                            <YAxis tick={{ fill: "#829087", fontSize: 10 }} tickLine={false} axisLine={false} />
-                            <Tooltip contentStyle={{ background: "#151d18", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, fontSize: 12 }} labelStyle={{ color: "#dce5de" }} />
-                            <Line type="monotone" dataKey="suhu" name="Suhu °C" stroke="#b7f36b" strokeWidth={2} dot={false} connectNulls />
-                            <Line type="monotone" dataKey="kelembapan" name="Kelembapan %" stroke="#83c9ff" strokeWidth={2} dot={false} connectNulls />
+                            <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 5" vertical={false} />
+                            <XAxis dataKey="time" tick={{ fill: "#64748b", fontSize: 10 }} tickLine={false} axisLine={false} minTickGap={34} />
+                            <YAxis tick={{ fill: "#64748b", fontSize: 10 }} tickLine={false} axisLine={false} />
+                            <Tooltip contentStyle={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, fontSize: 12, color: "#0f172a" }} labelStyle={{ color: "#0f172a" }} />
+                            <Line type="monotone" dataKey="suhu" name="Suhu °C" stroke="#16a34a" strokeWidth={2} dot={false} connectNulls />
+                            <Line type="monotone" dataKey="kelembapan" name="Kelembapan %" stroke="#2563eb" strokeWidth={2} dot={false} connectNulls />
                           </LineChart>
                         </ResponsiveContainer>
                       ) : (
@@ -1498,7 +1521,8 @@ export default function Home() {
                     </div>
                   </article>
 
-                  <article className="rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
+                  <div className="dashboard-right-rail">
+                  <article className="dashboard-sensor-card rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
                     <div className="flex items-center justify-between"><div><h2 className="text-sm font-semibold">Status sensor</h2><p className="mt-1 text-xs text-[#89968e]">Kondisi pembacaan terakhir</p></div><Gauge size={18} className="text-[#87948b]" /></div>
                     <div className="mt-5 space-y-3">
                       <div className="flex items-center justify-between rounded-xl bg-white/[0.025] px-3.5 py-3"><span className="flex items-center gap-2.5 text-xs text-[#c3cdc6]"><Vibrate size={15} className="text-[#b7f36b]" /> Sensor getaran</span><StatusPill active={latest?.vibrationDetected ?? false} onText="GETARAN" offText="NORMAL" /></div>
@@ -1508,29 +1532,67 @@ export default function Home() {
                     </div>
                     <div className="mt-5 flex items-center justify-between border-t border-white/[0.07] pt-4"><span className="text-xs text-[#89968e]">LED RGB · GPIO19</span><StatusPill active={rgbLedOn} onText="MENYALA" offText="MATI" /></div>
                   </article>
+                  <article className="dashboard-parking-card rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
+                    <div className="parking-card-header">
+                      <div>
+                        <h2 className="text-sm font-semibold">Ketersediaan slot parkir</h2>
+                        <p className="mt-1 text-xs text-[#89968e]">Status seluruh area · Sensor IR pada setiap slot</p>
+                      </div>
+                      <div className="parking-capacity-summary">
+                        <p className="parking-capacity-value">
+                          {latest ? occupied : "—"} <span>/ 3 terisi</span>
+                        </p>
+                        <p className="parking-capacity-detail">
+                          {latest ? `${3 - occupied} slot tersedia` : "Menunggu data sensor"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="parking-slot-grid">
+                      {slots.map((slot) => (
+                        <div
+                          key={slot.name}
+                          className={`parking-slot-tile ${
+                            !latest ? "is-unknown" : slot.occupied ? "is-occupied" : "is-available"
+                          }`}
+                        >
+                          <div className="parking-slot-heading">
+                            <span className="parking-slot-indicator" aria-hidden="true" />
+                            <span className="parking-slot-name">{slot.name}</span>
+                          </div>
+                          <span className="parking-slot-status">
+                            {!latest ? "Belum ada data" : slot.occupied ? "Terisi" : "Kosong"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </article>
+                  </div>
                 </div>
 
-                <article className="mt-5 rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
-                  <div className="flex items-center justify-between"><div><h2 className="text-sm font-semibold">Ketersediaan slot parkir</h2><p className="mt-1 text-xs text-[#89968e]">Sensor IR pada masing-masing slot</p></div><span className="text-xs text-[#aeb9b1]">{occupied} / 3 terisi</span></div>
-                  <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                    {slots.map((slot) => (
-                      <div key={slot.name} className={`flex items-center justify-between rounded-xl border px-4 py-3.5 ${slot.occupied ? "border-[#f5a76e]/15 bg-[#f5a76e]/[0.04]" : "border-[#b7f36b]/10 bg-[#b7f36b]/[0.035]"}`}>
-                        <div className="flex items-center gap-3"><span className={`h-2.5 w-2.5 rounded-full ${slot.occupied ? "bg-[#f5a76e]" : "bg-[#b7f36b]"}`} /><span className="text-sm">{slot.name}</span></div>
-                        <span className={`text-xs ${slot.occupied ? "text-[#f5b586]" : "text-[#b7f36b]"}`}>{slot.occupied ? "Terisi" : "Kosong"}</span>
-                      </div>
-                    ))}
-                  </div>
-                </article>
-
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 px-1 text-[11px] text-[#7f8c83]">
+                <div className="dashboard-sync-note flex flex-wrap items-center justify-between gap-3 px-1 text-[11px] text-[#7f8c83]">
                   <span className="flex items-center gap-2"><RefreshCw size={12} /> Sinkronisasi otomatis setiap 1,5 detik</span>
                   <span className="flex items-center gap-1">Maksimum 50 data tersimpan di MongoDB <ArrowDown size={12} /></span>
                 </div>
               </>
             ) : page === "control" ? (
-              <div className={`grid gap-5 ${currentUser.role === "admin" ? "xl:grid-cols-1" : "xl:grid-cols-2"}`}>
+              <div className={`control-page-layout ${currentUser.role === "admin" ? "control-admin-layout" : ""}`}>
+                <div className="control-page-context">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#15803d]">
+                      {currentUser.role === "admin" ? "Smart City · Facility control" : "Smart Home · Device control"}
+                    </p>
+                    <h2 className="mt-2 text-xl font-semibold">
+                      {currentUser.role === "admin" ? "Kendali fasilitas kota" : "Kendali perangkat rumah"}
+                    </h2>
+                    <p className="mt-2 max-w-2xl text-sm leading-6 text-[#64748b]">{pageCopy.control.description}</p>
+                  </div>
+                  <span className="control-scope-icon" aria-hidden="true">
+                    {currentUser.role === "admin" ? <Radio size={22} /> : <Lightbulb size={22} />}
+                  </span>
+                </div>
+                <div className="control-device-grid">
                 {currentUser.role === "public" && (
-                <article className="rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
+                <article className="control-device-card rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
                   <div className="flex items-center gap-3">
                     <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${rgbLedOn ? "bg-[#b7f36b]/15 text-[#c5f78b]" : "bg-white/[0.06] text-[#9aa69e]"}`}><Lightbulb size={21} /></span>
                     <div><h2 className="text-sm font-semibold">Lampu RGB</h2><p className="mt-1 text-[11px] text-[#89968e]">LED biru · GPIO19</p></div>
@@ -1555,7 +1617,7 @@ export default function Home() {
                 )}
 
                 {currentUser.role === "admin" && (
-                <article className="rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
+                <article className="control-device-card rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
                   <div className="flex items-center gap-3">
                     <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f7d879]/10 text-[#f7d879]"><Lightbulb size={21} /></span>
                     <div><h2 className="text-sm font-semibold">Lampu jalan</h2><p className="mt-1 text-[11px] text-[#89968e]">LDR · GPIO34 / LED GPIO26</p></div>
@@ -1574,7 +1636,7 @@ export default function Home() {
                 )}
 
                 {currentUser.role === "public" && (
-                <article className="rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
+                <article className="control-device-card rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
                   <div className="flex items-center gap-3">
                     <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#83c9ff]/10 text-[#83c9ff]"><Gauge size={21} /></span>
                     <div><h2 className="text-sm font-semibold">Servo suhu</h2><p className="mt-1 text-[11px] text-[#89968e]">DHT11 · GPIO4 / servo GPIO23</p></div>
@@ -1591,28 +1653,51 @@ export default function Home() {
                   <p className="mt-3 text-[10px] leading-5 text-[#7f8c83]">DHT11 tetap mengatur servo di mode otomatis. Perintah web diterapkan langsung tanpa jeda.</p>
                 </article>
                 )}
+                </div>
               </div>
             ) : page === "gallery" ? (
               <GalleryContent />
             ) : page === "messages" ? (
-              <article className="rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
+              <section
+                aria-labelledby="message-inbox-heading"
+                className="message-inbox rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6"
+              >
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-semibold">Inbox peringatan sensor</h2>
+                    <h2 id="message-inbox-heading" className="text-sm font-semibold">Inbox peringatan sensor</h2>
                     <p className="mt-1 text-xs text-[#89968e]">
                       Pesan dibuat saat sensor berubah menjadi kondisi peringatan.
                     </p>
+                    <p className="mt-2 text-xs leading-5 text-[#64748b]">{pageCopy.messages.description}</p>
                   </div>
                   {unreadCount > 0 && (
                     <button
                       onClick={() => void markAllMessagesRead()}
-                      className="flex items-center gap-2 rounded-lg border border-white/[0.09] px-3 py-2 text-xs text-[#c2ccc5] hover:bg-white/[0.05]"
+                      className="action-success flex items-center gap-2 rounded-lg border border-white/[0.09] px-3 py-2 text-xs text-[#c2ccc5] hover:bg-white/[0.05]"
                     >
                       <CheckCheck size={14} /> Tandai semua dibaca
                     </button>
                   )}
                 </div>
-                {messages.length === 0 ? (
+                {!messagesLoaded ? (
+                  <div
+                    className={`message-feedback ${error ? "is-error" : ""}`}
+                    role={error ? "alert" : "status"}
+                    aria-live="polite"
+                  >
+                    <span className="message-feedback-icon">
+                      {error ? <WifiOff size={18} /> : <RefreshCw size={18} className="animate-spin" />}
+                    </span>
+                    <div>
+                      <p className="text-sm font-medium">
+                        {error ? "Pesan sensor belum dapat dimuat" : "Memuat pesan sensor"}
+                      </p>
+                      <p className="mt-1 text-xs leading-5">
+                        {error || "Mengambil pesan terbaru dari server."}
+                      </p>
+                    </div>
+                  </div>
+                ) : messages.length === 0 ? (
                   <div className="flex min-h-52 flex-col items-center justify-center gap-3 text-center">
                     <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.04] text-[#829087]">
                       <MessageSquare size={21} />
@@ -1651,7 +1736,7 @@ export default function Home() {
                           {!message.isRead && (
                             <button
                               onClick={() => void markMessageRead(message._id)}
-                              className="self-start rounded-lg border border-white/[0.1] px-3 py-2 text-xs text-[#c7fa8f] hover:bg-white/[0.05]"
+                              className="action-success self-start rounded-lg border border-white/[0.1] px-3 py-2 text-xs text-[#c7fa8f] hover:bg-white/[0.05]"
                             >
                               Tandai dibaca
                             </button>
@@ -1661,14 +1746,18 @@ export default function Home() {
                     })}
                   </div>
                 )}
-              </article>
+              </section>
             ) : (
-              <div className="flex min-h-0 flex-1 flex-col gap-5">
-                <article className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101714]/90">
+              <div className="chat-workspace flex min-h-0 flex-1 flex-col gap-5">
+                <article className="chat-console flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101714]/90">
                   <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
                     <div className="flex items-center gap-3">
                       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b7f36b]/10 text-[#b7f36b]"><Bot size={20} /></span>
-                      <div><h2 className="text-sm font-semibold">AI Monitoring ESP32</h2><p className="mt-1 text-[11px] text-[#89968e]">Konteks sensor terbaru dari MongoDB</p></div>
+                      <div className="chat-heading-copy">
+                        <h2 className="text-sm font-semibold">AI Monitoring ESP32</h2>
+                        <p className="mt-1 text-[11px] text-[#89968e]">Konteks sensor terbaru dari MongoDB</p>
+                        <p className="mt-1 text-[11px] leading-5 text-[#64748b]">{pageCopy.chat.description}</p>
+                      </div>
                     </div>
                     <button
                       type="button"
