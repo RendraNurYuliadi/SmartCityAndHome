@@ -32,7 +32,6 @@ const readingsValidator: Document = {
       "floodDetected",
       "vibrationDetected",
       "rgbLedOn",
-      "trafficLight",
       "entryGateOpen",
       "exitGateOpen",
     ],
@@ -362,7 +361,7 @@ export type SensorReading = {
   floodDetected: boolean;
   vibrationDetected: boolean;
   rgbLedOn: boolean;
-  trafficLight: "green" | "yellow" | "red";
+  trafficLight?: "green" | "yellow" | "red";
   entryGateOpen: boolean;
   exitGateOpen: boolean;
 };
@@ -411,6 +410,15 @@ export async function getReadingsCollection(): Promise<Collection<SensorReading>
   const db = await getDatabase();
   await ensureCollections(db);
   return db.collection<SensorReading>(activeReadingsCollectionName);
+}
+
+export async function migrateSensorReadingsValidator(): Promise<void> {
+  const db = await getDatabase();
+  await ensureCollections(db);
+  await db.command({
+    collMod: activeReadingsCollectionName,
+    validator: readingsValidator,
+  });
 }
 
 export async function getCommandsCollection(): Promise<Collection<DeviceCommand>> {

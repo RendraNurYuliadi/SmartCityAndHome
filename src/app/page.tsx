@@ -88,6 +88,7 @@ type Page =
 type Theme = "light" | "dark";
 type DashboardIconTone = "green" | "blue" | "purple" | "red" | "amber";
 const THEME_STORAGE_KEY = "noventra-theme";
+const DEVICE_ONLINE_TIMEOUT_MS = 30_000;
 type DeviceCommands = {
   rgbLedOn: boolean;
   streetLightOverride: boolean | null;
@@ -2927,7 +2928,15 @@ export default function Home() {
       setDeviceCommands(commandData);
       setMessages(messagesData.messages);
       setUnreadCount(messagesData.unreadCount);
-      setOnline(true);
+      const latestReading = readingsData.readings[0];
+      const latestReadingAge = latestReading
+        ? Date.now() - new Date(latestReading.recordedAt).getTime()
+        : Number.POSITIVE_INFINITY;
+      setOnline(
+        Number.isFinite(latestReadingAge) &&
+          latestReadingAge >= 0 &&
+          latestReadingAge <= DEVICE_ONLINE_TIMEOUT_MS,
+      );
       setError("");
     } catch (cause) {
       setOnline(false);
@@ -3703,7 +3712,11 @@ export default function Home() {
                     <div><p className="text-sm font-medium">ESP32 Smart City</p><p className="mt-1 text-xs text-[#87948b]">ID perangkat · esp32-smart-city</p></div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <StatusPill active={online && Boolean(latest)} onText="TERHUBUNG" offText="MENUNGGU DATA" />
+                    <StatusPill
+                      active={online}
+                      onText="TERHUBUNG"
+                      offText={latest ? "ESP32 OFFLINE" : "MENUNGGU DATA"}
+                    />
                     <span className="hidden text-xs text-[#849188] sm:block">{latest ? `Update ${formatTime(latest.recordedAt)}` : "Belum ada data"}</span>
                   </div>
                 </div>
@@ -3712,7 +3725,20 @@ export default function Home() {
                   <MetricCard label="Suhu udara" value={latest?.temperatureC == null ? "--" : latest.temperatureC.toFixed(1)} unit="°C" icon={Thermometer} detail="Sensor DHT11 · GPIO4" />
                   <MetricCard label="Kelembapan" value={latest?.humidityPercent == null ? "--" : latest.humidityPercent.toFixed(0)} unit="%" icon={Droplets} detail="Sensor DHT11 · GPIO4" iconTone="blue" />
                   <MetricCard label="Parkir terisi" value={String(occupied)} unit="/ 3 slot" icon={CarFront} detail={`${3 - occupied} slot tersedia`} iconTone="purple" />
-                  <MetricCard label="Ketinggian air" value={latest?.waterLevelCm == null ? "--" : latest.waterLevelCm.toFixed(1)} unit="cm" icon={CloudRain} detail={latest?.floodDetected ? `Banjir terdeteksi · ADC ${latest.waterLevelRaw}` : `Sensor GPIO35 · ADC ${latest?.waterLevelRaw ?? "--"}`} iconTone={latest?.floodDetected ? "red" : "blue"} />
+                  <MetricCard
+                    label="Ketinggian air"
+                    value={latest?.waterLevelCm == null ? "--" : latest.waterLevelCm.toFixed(1)}
+                    unit="cm"
+                    icon={CloudRain}
+                    detail={
+                      latest?.waterLevelCm == null
+                        ? `Firmware belum kirim cm · ADC ${latest?.waterLevelRaw ?? "--"}`
+                        : latest.floodDetected
+                          ? `Banjir terdeteksi · ADC ${latest.waterLevelRaw}`
+                          : `Sensor GPIO35 · ADC ${latest.waterLevelRaw}`
+                    }
+                    iconTone={latest?.floodDetected ? "red" : "blue"}
+                  />
                 </div>
 
                 <div className="mt-5 grid gap-5 xl:grid-cols-[1.65fr_1fr]">

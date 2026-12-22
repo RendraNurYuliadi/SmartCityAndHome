@@ -183,7 +183,7 @@ API dashboard memerlukan sesi login dengan cookie `HttpOnly`, `SameSite=Lax`, da
    - `AUTH_SESSION_SECRET`: rahasia acak minimal 32 karakter; buat dengan `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Gunakan nilai berbeda untuk lokal dan Vercel, jangan commit atau bagikan.
    - `NVIDIA_NIM_API_KEY_1` sampai `NVIDIA_NIM_API_KEY_5`: API key NVIDIA NIM (server-side; isi key yang dimiliki, tanpa prefix `NEXT_PUBLIC_`).
    - `NVIDIA_NIM_MODEL`: ID model NVIDIA NIM dari daftar Free Endpoint yang diizinkan; default `nvidia/nemotron-3.5-lightning-30b-a3b`.
-4. Pastikan akses jaringan/IP Vercel ke MongoDB diizinkan, lalu deploy. Collection aplikasi dan `users` dibuat otomatis pada request pertama.
+4. Pastikan akses jaringan/IP Vercel ke MongoDB diizinkan. Untuk database lama, jalankan `npm run db:migrate-readings` sekali dengan `MONGODB_URI` produksi dan akun yang memiliki izin `collMod`, sebelum mengaktifkan API versi baru. Setelah migrasi, deploy; akun runtime aplikasi tidak memerlukan izin tersebut.
 5. Pastikan `API_READINGS_URL` dan `API_COMMANDS_URL` pada firmware menunjuk ke domain deployment HTTPS, lalu set `API_USE_HTTPS` ke `1`. Firmware saat ini dikonfigurasi ke `https://smarcityandhome.vercel.app`.
 6. Untuk membuat admin pertama, jalankan `npm.cmd run auth:create-admin` pada terminal interaktif Windows dengan `MONGODB_URI` yang mengarah ke database deployment serta `AUTH_SESSION_SECRET` lokal yang sudah diatur. Password dimasukkan tanpa ditampilkan; perintah ini juga dapat mempromosikan akun public yang sudah terdaftar.
 
@@ -199,7 +199,7 @@ Kode firmware terbaru yang mencakup kontrol pompa ada di `Code_iot_esp_32.txt`. 
 
 Untuk mengganti Wi-Fi, edit nilai `WIFI_SSID` dan `WIFI_PASSWORD` di file sketch. Jangan publikasikan sketch yang berisi kredensial Wi-Fi.
 
-Firmware mempertahankan sensor yang sudah ada pada sketch awal (ultrasonik, PIR, IR parkir, LDR, water-level, SW-420, DHT11, lampu lalu lintas, servo, buzzer, dan LCD) serta mengirim nilainya ke API. Servo palang kembali ke posisi awal 3 detik setelah pemicu sensor berhenti; servo suhu dan lampu jalan memiliki mode otomatis serta override web. Kontrol pompa memakai jadwal WIB dan pemeriksaan ambang air, atau mode manual tanpa timer.
+Firmware mempertahankan sensor yang sudah ada pada sketch awal (ultrasonik, PIR, IR parkir, LDR, water-level, SW-420, DHT11, servo, buzzer, dan LCD) serta mengirim nilainya ke API. GPIO32 yang sebelumnya dipakai lampu lalu lintas kini digunakan sebagai relay pompa, sehingga telemetry `trafficLight` bersifat opsional. Servo palang kembali ke posisi awal 3 detik setelah pemicu sensor berhenti; servo suhu dan lampu jalan memiliki mode otomatis serta override web. Kontrol pompa memakai jadwal WIB dan pemeriksaan ambang air, atau mode manual tanpa timer.
 
 ESP32 klasik hanya mendukung Wi-Fi 2,4 GHz. Jika jaringan yang dipilih hanya berjalan pada 5 GHz, aktifkan/pilih SSID 2,4 GHz dari router atau hotspot; jaringan 2,4 GHz dan 5 GHz boleh memakai nama berbeda.
 

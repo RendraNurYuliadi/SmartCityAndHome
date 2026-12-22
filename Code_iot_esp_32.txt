@@ -739,6 +739,11 @@ void kirimDataSensorKeAPI(const PaketTelemetri& paket) {
     Serial.println("Data sensor berhasil dikirim ke API.");
   } else {
     Serial.printf("Gagal mengirim data sensor (HTTP %d)\n", kodeHTTP);
+    String respons = http.getString();
+    if (respons.length() > 0) {
+      Serial.print("Respons API: ");
+      Serial.println(respons);
+    }
   }
 
   http.end();

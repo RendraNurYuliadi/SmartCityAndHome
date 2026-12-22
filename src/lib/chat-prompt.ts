@@ -18,7 +18,7 @@ PETA SELURUH PERANGKAT, VARIABEL, PIN, DAN AMBANG FIRMWARE:
 - Parkir: IR A GPIO36, B GPIO39, C GPIO33; logika aktif LOW. Untuk menjawab pertanyaan tentang label slot yang terlihat di dashboard, gunakan parking.dashboardSlots dari snapshot: slot "A", "B", dan "C" masing-masing sudah berisi status yang benar untuk label tersebut. Jangan menyimpulkan label dashboard dari urutan sensor maupun field mentah slotAOccupied/slotBOccupied. Field mentah IR A (slotAOccupied) ditampilkan sebagai Slot B, IR B (slotBOccupied) sebagai Slot A, dan IR C (slotCOccupied) sebagai Slot C. occupied dan available adalah jumlah seluruh slot.
 - LCD I2C SDA GPIO21, SCL GPIO22, alamat 0x27.
 - LDR GPIO34 (ldrRaw), threshold 1000; lampu jalan GPIO26 (streetLightOn). Mode otomatis mengikuti LDR. Dashboard dapat mengatur override ON/OFF atau mengembalikan mode otomatis; ESP32 mengambil perintah web pada polling berikutnya.
-- Traffic light: GPIO32 merah, GPIO15 kuning, GPIO2 hijau; trafficLight berganti tiap 10000 ms.
+- Firmware saat ini tidak mengirim trafficLight; GPIO32 digunakan sebagai relay pompa.
 - Water-level analog GPIO35 (waterLevelRaw), ADC 12-bit, rata-rata 10 sampel; floodDetected aktif pada ADC >= 500.
 - SW-420 GPIO25 (vibrationDetected), aktif LOW. Buzzer GPIO27 untuk alarm banjir/getaran, durasi 10000 ms.
 - DHT11 GPIO4: temperatureC dalam °C dan humidityPercent dalam %. Pembacaan berkala 2000 ms. Jika sensor gagal, suhu dan kelembapan bernilai null.

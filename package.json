@@ -8,6 +8,7 @@
     "start": "node node_modules/next/dist/bin/next start",
     "lint": "node node_modules/eslint/bin/eslint.js .",
     "db:setup": "node node_modules/tsx/dist/cli.mjs scripts/setup-db.ts",
+    "db:migrate-readings": "node node_modules/tsx/dist/cli.mjs scripts/migrate-readings-validator.ts",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
     "auth:create-admin": "node node_modules/tsx/dist/cli.mjs scripts/create-admin.ts"
   },
