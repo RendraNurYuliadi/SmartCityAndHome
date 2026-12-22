@@ -288,6 +288,88 @@ html[data-theme="light"] .chat-markdown pre {
   background: color-mix(in srgb, var(--panel), var(--green) 12%);
 }
 
+.dashboard-header-action,
+.dashboard-profile-trigger {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.dashboard-header-action:hover,
+.dashboard-profile-trigger:hover,
+.dashboard-profile-menu-close:hover {
+  background: color-mix(in srgb, var(--panel), var(--green) 12%);
+  color: #365a26;
+}
+
+.dashboard-header-notification-badge {
+  background: #b7f36b;
+  color: #17200f;
+  outline: 2px solid var(--panel);
+}
+
+.dashboard-profile-menu {
+  border-color: var(--line);
+  background: var(--panel);
+  color: #1b2820;
+  box-shadow: 0 20px 60px rgba(5, 15, 9, 0.2);
+}
+
+.dashboard-profile-menu-divider,
+.dashboard-profile-menu-close {
+  border-color: var(--line);
+}
+
+.dashboard-profile-menu-muted,
+.dashboard-profile-menu-item,
+.dashboard-profile-menu-close {
+  color: var(--muted);
+}
+
+.dashboard-profile-menu-role {
+  background: rgba(183, 243, 107, 0.24);
+  color: #456a2d;
+}
+
+.dashboard-profile-menu-icon {
+  background: color-mix(in srgb, var(--panel), var(--green) 18%);
+  color: #456a2d;
+}
+
+.dashboard-profile-menu-item:hover {
+  background: color-mix(in srgb, var(--panel), var(--green) 14%);
+  color: #365a26;
+}
+
+.dashboard-profile-switch {
+  background: rgba(99, 113, 104, 0.28);
+}
+
+.dashboard-profile-switch[data-active="true"] {
+  background: #b7f36b;
+}
+
+html[data-theme="dark"] .dashboard-profile-menu {
+  color: #eef4ef;
+}
+
+html[data-theme="dark"] .dashboard-header-action:hover,
+html[data-theme="dark"] .dashboard-profile-trigger:hover,
+html[data-theme="dark"] .dashboard-profile-menu-close:hover,
+html[data-theme="dark"] .dashboard-profile-menu-item:hover {
+  color: #d8ffad;
+}
+
+html[data-theme="dark"] .dashboard-profile-menu-role {
+  background: rgba(183, 243, 107, 0.14);
+  color: #c7fa8f;
+}
+
+html[data-theme="dark"] .dashboard-profile-menu-icon {
+  background: rgba(183, 243, 107, 0.12);
+  color: #c7fa8f;
+}
+
 .landing-shell {
   background:
     radial-gradient(ellipse at 85% 12%, rgba(183, 243, 107, 0.16), transparent 28rem),
@@ -1146,7 +1228,11 @@ html[data-theme="dark"] .landing-contact-feedback.error {
   color: #17200f;
 }
 
-.dashboard-notification-badge,
+.dashboard-notification-badge {
+  background: #b7f36b;
+  color: #17200f;
+}
+
 .dashboard-notification-label {
   background: #090e0c;
   color: #ffffff;

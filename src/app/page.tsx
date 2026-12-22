@@ -7,6 +7,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
+  Bell,
   Bot,
   CheckCheck,
   CarFront,
@@ -701,6 +702,66 @@ function LogoutDialog({
   );
 }
 
+function ProfileDialog({
+  user,
+  onClose,
+}: {
+  user: SessionUser;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="account-dialog-backdrop fixed inset-0 z-[80] grid place-items-center px-4 py-6"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
+    >
+      <section
+        className="account-dialog-card relative w-full max-w-[420px] overflow-hidden rounded-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="profile-dialog-title"
+      >
+        <button
+          type="button"
+          className="account-dialog-close absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg border transition"
+          onClick={onClose}
+          aria-label="Tutup profil"
+        >
+          <X size={15} />
+        </button>
+        <div className="px-6 py-7 text-center sm:px-8">
+          <span className="account-dialog-avatar mx-auto flex h-16 w-16 items-center justify-center rounded-full text-lg font-semibold">
+            {getInitials(user.name)}
+          </span>
+          <h2 id="profile-dialog-title" className="mt-4 text-lg font-semibold">
+            Profil Saya
+          </h2>
+          <div className="account-dialog-row mt-5 space-y-3 rounded-xl border p-4 text-left">
+            <div>
+              <p className="account-dialog-muted text-[9px] font-medium uppercase tracking-wide">Nama</p>
+              <p className="mt-1 break-words text-xs font-medium">{user.name}</p>
+            </div>
+            <div>
+              <p className="account-dialog-muted text-[9px] font-medium uppercase tracking-wide">Email</p>
+              <p className="mt-1 break-all text-xs font-medium">{user.email}</p>
+            </div>
+            <div>
+              <p className="account-dialog-muted text-[9px] font-medium uppercase tracking-wide">Peran</p>
+              <p className="mt-1 text-xs font-medium">
+                {user.role === "admin" ? "Administrator" : "Public"}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function ThemeToggle({
   theme,
   onToggle,
@@ -814,6 +875,69 @@ function SplashScreen() {
   );
 }
 
+function LandingWelcomeDialog({
+  onClose,
+  onLogin,
+}: {
+  onClose: () => void;
+  onLogin: () => void;
+}) {
+  return (
+    <div
+      className="account-dialog-backdrop fixed inset-0 z-[80] grid place-items-center px-4 py-6"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="account-dialog-card relative w-full max-w-[400px] overflow-hidden rounded-2xl p-6 text-center sm:p-8"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="landing-welcome-title"
+        aria-describedby="landing-welcome-description"
+      >
+        <button
+          type="button"
+          className="account-dialog-close absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg border transition"
+          onClick={onClose}
+          aria-label="Tutup sambutan"
+          autoFocus
+        >
+          <X size={15} />
+        </button>
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#b7f36b] text-[#17200f]">
+          <Activity size={25} strokeWidth={2.4} />
+        </span>
+        <p className="account-dialog-kicker mx-auto mt-4 inline-flex rounded-full px-3 py-1 text-[9px] font-semibold tracking-[0.14em]">
+          SMART HOME &amp; CITY
+        </p>
+        <h2 id="landing-welcome-title" className="mt-3 text-lg font-semibold">
+          Selamat datang di Noventra
+        </h2>
+        <p id="landing-welcome-description" className="account-dialog-muted mx-auto mt-2 max-w-[300px] text-xs leading-5">
+          Pantau sensor dan kendalikan perangkat smart city dalam satu dashboard.
+        </p>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
+          <button
+            type="button"
+            onClick={onClose}
+            className="landing-secondary-button inline-flex min-h-10 flex-1 items-center justify-center rounded-xl border px-4 text-xs font-medium transition"
+          >
+            Jelajahi dulu
+          </button>
+          <button
+            type="button"
+            onClick={onLogin}
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#b7f36b] px-4 text-xs font-semibold text-[#17200f] transition hover:bg-[#c7fa8a]"
+          >
+            Masuk <ArrowRight size={14} />
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function LandingPage({
   theme,
   onToggleTheme,
@@ -824,6 +948,7 @@ function LandingPage({
   onLogin: () => void;
 }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(true);
   const [activeSection, setActiveSection] = useState("beranda");
   const [contactSubmitting, setContactSubmitting] = useState(false);
   const [contactMessageLength, setContactMessageLength] = useState(0);
@@ -875,6 +1000,22 @@ function LandingPage({
     };
   }, []);
 
+  useEffect(() => {
+    if (!welcomeOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setWelcomeOpen(false);
+    };
+
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [welcomeOpen]);
+
   const closeMobileNav = () => setMobileNavOpen(false);
 
   const submitContactForm = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -918,6 +1059,12 @@ function LandingPage({
 
   return (
     <main className="landing-shell min-h-screen">
+      {welcomeOpen && (
+        <LandingWelcomeDialog
+          onClose={() => setWelcomeOpen(false)}
+          onLogin={onLogin}
+        />
+      )}
       <header className="landing-nav sticky top-3 z-50 mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-7xl rounded-2xl border backdrop-blur-xl">
         <div className="landing-nav-inner relative mx-auto flex h-[64px] w-full items-center justify-between px-3 sm:h-[68px] sm:px-8">
           <a href="#" className="flex shrink-0 items-center gap-2.5" aria-label="Noventra beranda" onClick={closeMobileNav}>
@@ -2755,6 +2902,8 @@ export default function Home() {
   const recognitionTranscriptRef = useRef("");
   const autoSendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [showLanding, setShowLanding] = useState(false);
@@ -2764,6 +2913,7 @@ export default function Home() {
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
   const [logoutError, setLogoutError] = useState("");
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const dashboardLoadingTimerRef = useRef<number | null>(null);
   const enteringDashboard = true;
 
@@ -2794,6 +2944,27 @@ export default function Home() {
       desktopViewport.removeEventListener("change", closeOnDesktop);
     };
   }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+
+    const closeOnPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Node && !profileMenuRef.current?.contains(target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setProfileMenuOpen(false);
+    };
+
+    document.addEventListener("pointerdown", closeOnPointerDown);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnPointerDown);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [profileMenuOpen]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -3235,6 +3406,8 @@ export default function Home() {
       setCurrentUser(null);
       setChatEntries([]);
       setChatInput("");
+      setProfileMenuOpen(false);
+      setProfileDialogOpen(false);
       setPage("dashboard");
       setError("");
       setAuthError("");
@@ -3248,6 +3421,7 @@ export default function Home() {
   const selectPage = (nextPage: Page) => {
     setPage(nextPage);
     setMobileMenuOpen(false);
+    setProfileMenuOpen(false);
     if (nextPage === "messages") void refresh();
   };
 
@@ -3441,6 +3615,12 @@ export default function Home() {
           onClose={() => setWelcomeUser(null)}
         />
       )}
+      {profileDialogOpen && currentUser && (
+        <ProfileDialog
+          user={currentUser}
+          onClose={() => setProfileDialogOpen(false)}
+        />
+      )}
       {logoutDialogOpen && currentUser && (
         <LogoutDialog
           user={currentUser}
@@ -3484,7 +3664,7 @@ export default function Home() {
             <button
               type="button"
               onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-              className={`sidebar-collapse-button absolute top-1/2 z-50 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border p-0 transition-colors lg:flex ${sidebarCollapsed ? "lg:-right-3" : "lg:-right-5"}`}
+              className={`sidebar-collapse-button absolute top-1/2 z-50 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border p-0 transition-colors lg:flex ${sidebarCollapsed ? "lg:-right-6" : "lg:-right-8"}`}
               aria-label={sidebarCollapsed ? "Perlebar sidebar" : "Minimalkan sidebar"}
               title={sidebarCollapsed ? "Perlebar sidebar" : "Minimalkan sidebar"}
             >
@@ -3619,27 +3799,128 @@ export default function Home() {
                 <p className="mt-0.5 hidden text-[11px] text-[#839087] sm:block">Smart Home &amp; City · Monitoring System</p>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-              <ThemeToggle
-                theme={theme}
-                onToggle={() => setTheme((current) => current === "light" ? "dark" : "light")}
-              />
-              <div
-                className="dashboard-profile-chip flex h-9 w-9 shrink-0 items-center gap-2 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.025] px-1.5 sm:w-[148px] sm:pr-2.5"
-                aria-label={`${currentUser.name}, ${currentUser.role === "admin" ? "Admin" : "Public"}`}
-                title={currentUser.name}
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => selectPage("messages")}
+                className="dashboard-header-action relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition"
+                aria-label={unreadCount > 0 ? `${unreadCount} notifikasi belum dibaca` : "Buka notifikasi"}
+                title="Notifikasi"
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#b7f36b] text-xs font-semibold text-[#17200f]">
-                  {getInitials(currentUser.name)}
-                </span>
-                <span className="hidden min-w-0 flex-1 sm:block">
-                  <span className="block w-full truncate text-xs font-semibold text-[#eef4ef]">
-                    {currentUser.name}
+                <Bell size={16} />
+                {unreadCount > 0 && (
+                  <span className="dashboard-header-notification-badge absolute -right-1 -top-1 flex min-h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold">
+                    {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
-                  <span className="mt-0.5 block text-[10px] text-[#aab5ad]">
-                    {currentUser.role === "admin" ? "Admin" : "Public"}
+                )}
+              </button>
+              <div className="relative" ref={profileMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((open) => !open)}
+                  className="dashboard-profile-trigger flex h-10 w-10 shrink-0 items-center gap-2 rounded-xl border px-1.5 transition sm:w-[188px] sm:pr-2.5"
+                  aria-label={`Buka menu akun ${currentUser.name}`}
+                  aria-haspopup="menu"
+                  aria-expanded={profileMenuOpen}
+                  title={currentUser.name}
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#b7f36b] text-xs font-semibold text-[#17200f]">
+                    {getInitials(currentUser.name)}
                   </span>
-                </span>
+                  <span className="hidden min-w-0 flex-1 text-left sm:block">
+                    <span className="block w-full truncate text-xs font-semibold">
+                      {currentUser.name}
+                    </span>
+                    <span className="mt-0.5 block text-[10px]">
+                      {currentUser.role === "admin" ? "Administrator" : "Public"}
+                    </span>
+                  </span>
+                  <ChevronDown size={14} className={`hidden shrink-0 transition-transform sm:block ${profileMenuOpen ? "rotate-180" : ""}`} />
+                </button>
+                {profileMenuOpen && (
+                  <div
+                    className="dashboard-profile-menu absolute right-0 top-full z-[60] mt-3 w-[26rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border shadow-xl"
+                    role="menu"
+                    aria-label="Menu akun"
+                  >
+                    <div className="flex items-start gap-3 p-4">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#b7f36b] text-sm font-semibold text-[#17200f]">
+                        {getInitials(currentUser.name)}
+                      </span>
+                      <div className="min-w-0 flex-1 pt-0.5">
+                        <p className="truncate text-sm font-semibold">{currentUser.name}</p>
+                        <p className="dashboard-profile-menu-muted mt-0.5 truncate text-[11px]">
+                          {currentUser.email}
+                        </p>
+                        <span className="dashboard-profile-menu-role mt-2 inline-flex rounded-full px-2.5 py-1 text-[9px] font-semibold">
+                          {currentUser.role === "admin" ? "Administrator" : "Public"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="dashboard-profile-menu-close flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition"
+                        aria-label="Tutup menu akun"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+
+                    <div className="dashboard-profile-menu-divider border-t p-2">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          setProfileDialogOpen(true);
+                        }}
+                        className="dashboard-profile-menu-item flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs transition"
+                      >
+                        <Users size={16} />
+                        <span className="flex-1">Profil Saya</span>
+                        <ChevronRight size={14} />
+                      </button>
+                      <div className="flex items-center gap-3 rounded-xl px-3 py-3">
+                        <span className="dashboard-profile-menu-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                          {theme === "dark" ? <Moon size={15} /> : <Sun size={15} />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-xs font-medium">Tampilan</span>
+                          <span className="dashboard-profile-menu-muted mt-0.5 block text-[10px]">
+                            Mode {theme === "dark" ? "gelap" : "terang"}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={theme === "dark"}
+                          aria-label="Ubah tema tampilan"
+                          data-active={theme === "dark"}
+                          onClick={() => setTheme((current) => current === "light" ? "dark" : "light")}
+                          className={`dashboard-profile-switch flex h-5 w-10 shrink-0 items-center rounded-full p-0.5 transition ${theme === "dark" ? "justify-end" : "justify-start"}`}
+                        >
+                          <span className="h-4 w-4 rounded-full bg-white shadow-sm" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="dashboard-profile-menu-divider border-t p-2">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          setLogoutError("");
+                          setLogoutDialogOpen(true);
+                        }}
+                        className="dashboard-profile-menu-item flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs transition"
+                      >
+                        <LogOut size={16} />
+                        Keluar dari akun
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </header>
