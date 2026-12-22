@@ -5,11 +5,13 @@ import {
   type Db,
   type Document,
 } from "mongodb";
+import type { PumpSettings } from "@/lib/pump-control";
 
 const readingsCollectionName = "sensor_readings";
 const cappedReadingsCollectionName = "sensor_readings_latest50";
 const commandsCollectionName = "device_commands";
 const messagesCollectionName = "sensor_messages";
+const contactMessagesCollectionName = "contact_messages";
 const usersCollectionName = "users";
 const maxReadings = 50;
 
@@ -60,6 +62,10 @@ const readingsValidator: Document = {
       pirDetected: { bsonType: "bool" },
       ldrRaw: { bsonType: ["int", "long", "double"] },
       streetLightOn: { bsonType: "bool" },
+      pumpOn: { bsonType: "bool" },
+      waterLevelCm: { bsonType: ["double", "int", "long", "decimal"] },
+      lowWaterAlert: { bsonType: "bool" },
+      wateringStatus: { bsonType: "string" },
       waterLevelRaw: { bsonType: ["int", "long", "double"] },
       floodDetected: { bsonType: "bool" },
       vibrationDetected: { bsonType: "bool" },
@@ -80,6 +86,25 @@ const commandsValidator: Document = {
       rgbLedOn: { bsonType: "bool" },
       streetLightOverride: { bsonType: ["bool", "null"] },
       temperatureServoOverride: { bsonType: ["bool", "null"] },
+      pump: {
+        bsonType: "object",
+        required: [
+          "mode",
+          "manualOn",
+          "scheduleEnabled",
+          "scheduleTime",
+          "durationSeconds",
+          "minWaterLevelCm",
+        ],
+        properties: {
+          mode: { enum: ["schedule", "manual"] },
+          manualOn: { bsonType: "bool" },
+          scheduleEnabled: { bsonType: "bool" },
+          scheduleTime: { bsonType: "string" },
+          durationSeconds: { bsonType: ["int", "long"] },
+          minWaterLevelCm: { bsonType: ["double", "int", "long", "decimal"] },
+        },
+      },
       updatedAt: { bsonType: "date" },
     },
   },
@@ -109,6 +134,32 @@ const messagesValidator: Document = {
       isRead: { bsonType: "bool" },
       readAt: { bsonType: ["date", "null"] },
       readingId: { bsonType: "objectId" },
+    },
+  },
+};
+
+const contactMessagesValidator: Document = {
+  $jsonSchema: {
+    bsonType: "object",
+    required: [
+      "name",
+      "email",
+      "category",
+      "subject",
+      "message",
+      "createdAt",
+      "isRead",
+      "readAt",
+    ],
+    properties: {
+      name: { bsonType: "string" },
+      email: { bsonType: "string" },
+      category: { enum: ["general", "access", "technical", "feedback"] },
+      subject: { bsonType: "string" },
+      message: { bsonType: "string" },
+      createdAt: { bsonType: "date" },
+      isRead: { bsonType: "bool" },
+      readAt: { bsonType: ["date", "null"] },
     },
   },
 };
@@ -239,6 +290,29 @@ async function ensureCollections(db: Db) {
         .collection(messagesCollectionName)
         .createIndex({ isRead: 1, occurredAt: -1 });
 
+      const contactMessagesExists = await db
+        .listCollections({ name: contactMessagesCollectionName }, { nameOnly: true })
+        .hasNext();
+      if (!contactMessagesExists) {
+        try {
+          await db.createCollection(contactMessagesCollectionName, {
+            validator: contactMessagesValidator,
+          });
+        } catch (error) {
+          if (
+            typeof error !== "object" ||
+            error === null ||
+            !("code" in error) ||
+            error.code !== 48
+          ) {
+            throw error;
+          }
+        }
+      }
+      await db
+        .collection(contactMessagesCollectionName)
+        .createIndex({ isRead: 1, createdAt: -1 });
+
       try {
         await db.createCollection(usersCollectionName);
       } catch (error) {
@@ -281,6 +355,10 @@ export type SensorReading = {
   streetLightOn: boolean;
   temperatureServoOpen?: boolean;
   waterLevelRaw: number;
+  waterLevelCm?: number;
+  pumpOn?: boolean;
+  lowWaterAlert?: boolean;
+  wateringStatus?: string;
   floodDetected: boolean;
   vibrationDetected: boolean;
   rgbLedOn: boolean;
@@ -294,10 +372,12 @@ export type DeviceCommand = {
   rgbLedOn: boolean;
   streetLightOverride?: boolean | null;
   temperatureServoOverride?: boolean | null;
+  pump?: PumpSettings;
   updatedAt: Date;
 };
 
 export type AuthUser = {
+  name?: string;
   email: string;
   passwordHash: string;
   role: "admin" | "public";
@@ -316,6 +396,17 @@ export type SensorMessage = {
   readingId: ObjectId;
 };
 
+export type ContactMessage = {
+  name: string;
+  email: string;
+  category: "general" | "access" | "technical" | "feedback";
+  subject: string;
+  message: string;
+  createdAt: Date;
+  isRead: boolean;
+  readAt: Date | null;
+};
+
 export async function getReadingsCollection(): Promise<Collection<SensorReading>> {
   const db = await getDatabase();
   await ensureCollections(db);
@@ -332,6 +423,12 @@ export async function getMessagesCollection(): Promise<Collection<SensorMessage>
   const db = await getDatabase();
   await ensureCollections(db);
   return db.collection<SensorMessage>(messagesCollectionName);
+}
+
+export async function getContactMessagesCollection(): Promise<Collection<ContactMessage>> {
+  const db = await getDatabase();
+  await ensureCollections(db);
+  return db.collection<ContactMessage>(contactMessagesCollectionName);
 }
 
 export async function getUsersCollection(): Promise<Collection<AuthUser>> {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { canRoleUpdateDeviceCommands } from "@/lib/auth-policy";
 import { getCommandsCollection } from "@/lib/mongodb";
+import { DEFAULT_PUMP_SETTINGS, isPumpSettings } from "@/lib/pump-control";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export async function GET() {
         rgbLedOn: command?.rgbLedOn ?? false,
         streetLightOverride: command?.streetLightOverride ?? null,
         temperatureServoOverride: command?.temperatureServoOverride ?? null,
+        pump: command?.pump ?? DEFAULT_PUMP_SETTINGS,
         updatedAt: command?.updatedAt ?? null,
       },
       { headers: { "Cache-Control": "no-store" } },
@@ -42,12 +44,22 @@ export async function POST(request: Request) {
     }
 
     const payload = body as Record<string, unknown>;
+    if (
+      Object.prototype.hasOwnProperty.call(payload, "pump") &&
+      !isPumpSettings(payload.pump)
+    ) {
+      return NextResponse.json(
+        { error: "Konfigurasi pompa tidak valid." },
+        { status: 400 },
+      );
+    }
+
     if (!canRoleUpdateDeviceCommands(user.role, payload)) {
       return NextResponse.json(
         {
           error:
             user.role === "admin"
-              ? "Akun admin hanya boleh mengontrol lampu jalan."
+              ? "Akun admin hanya boleh mengontrol lampu jalan dan pompa."
               : "Akun public hanya boleh mengontrol lampu RGB dan servo suhu secara manual.",
         },
         { status: 403 },
@@ -58,6 +70,7 @@ export async function POST(request: Request) {
       rgbLedOn?: boolean;
       streetLightOverride?: boolean | null;
       temperatureServoOverride?: boolean | null;
+      pump?: typeof DEFAULT_PUMP_SETTINGS;
       updatedAt: Date;
     } = { updatedAt: new Date() };
     let hasCommand = false;
@@ -83,6 +96,17 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "temperatureServoOverride harus bernilai true, false, atau null untuk mode otomatis." }, { status: 400 });
       }
       updates.temperatureServoOverride = payload.temperatureServoOverride;
+      hasCommand = true;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(payload, "pump")) {
+      if (!isPumpSettings(payload.pump)) {
+        return NextResponse.json(
+          { error: "Konfigurasi pompa tidak valid." },
+          { status: 400 },
+        );
+      }
+      updates.pump = payload.pump;
       hasCommand = true;
     }
 
@@ -113,6 +137,7 @@ export async function POST(request: Request) {
         rgbLedOn: command.rgbLedOn,
         streetLightOverride: command?.streetLightOverride ?? null,
         temperatureServoOverride: command?.temperatureServoOverride ?? null,
+        pump: command.pump ?? DEFAULT_PUMP_SETTINGS,
         updatedAt: updates.updatedAt,
       },
       { headers: { "Cache-Control": "no-store" } },

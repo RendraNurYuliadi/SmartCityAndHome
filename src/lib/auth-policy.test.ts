@@ -4,6 +4,7 @@ import {
   canRoleUpdateDeviceCommands,
   canRoleExecuteChatAction,
 } from "./auth-policy";
+import { DEFAULT_PUMP_SETTINGS } from "./pump-control";
 
 describe("manual device permissions", () => {
   it("allows public users to control RGB and the temperature servo only", () => {
@@ -35,7 +36,7 @@ describe("manual device permissions", () => {
     );
   });
 
-  it("allows admins to control the street light only", () => {
+  it("allows admins to control the street light and pump only", () => {
     assert.equal(
       canRoleUpdateDeviceCommands("admin", { streetLightOverride: false }),
       true,
@@ -50,6 +51,22 @@ describe("manual device permissions", () => {
     );
     assert.equal(
       canRoleUpdateDeviceCommands("admin", { temperatureServoOverride: true }),
+      false,
+    );
+    assert.equal(
+      canRoleUpdateDeviceCommands("admin", { pump: DEFAULT_PUMP_SETTINGS }),
+      true,
+    );
+    assert.equal(
+      canRoleUpdateDeviceCommands("admin", { pump: { ...DEFAULT_PUMP_SETTINGS, durationSeconds: 0 } }),
+      false,
+    );
+    assert.equal(
+      canRoleUpdateDeviceCommands("public", { pump: DEFAULT_PUMP_SETTINGS }),
+      false,
+    );
+    assert.equal(
+      canRoleUpdateDeviceCommands("admin", { pump: DEFAULT_PUMP_SETTINGS, streetLightOverride: null }),
       false,
     );
   });

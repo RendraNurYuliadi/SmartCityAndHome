@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   assertAuthSessionConfigured,
+  getUserDisplayName,
   normalizeEmail,
   setSessionCookie,
 } from "@/lib/auth";
@@ -33,6 +34,9 @@ export async function POST(request: Request) {
   const body = input as Record<string, unknown>;
   const email = normalizeEmail(body.email as string);
   const password = body.password as string;
+  if (body.rememberMe !== undefined && typeof body.rememberMe !== "boolean") {
+    return NextResponse.json({ error: "Pilihan ingat saya tidak valid." }, { status: 400 });
+  }
   if (email.length > 254 || !password || password.length > 256) {
     return NextResponse.json(
       { error: "Email atau password tidak valid." },
@@ -67,13 +71,14 @@ export async function POST(request: Request) {
       {
         user: {
           id: user._id.toString(),
+          name: getUserDisplayName(user),
           email: user.email,
           role: user.role,
         },
       },
       { headers: { "Cache-Control": "no-store" } },
     );
-    setSessionCookie(response, user._id.toString());
+    setSessionCookie(response, user._id.toString(), body.rememberMe === true);
     return response;
   } catch (error) {
     console.error(

@@ -6,17 +6,17 @@ Menu Galeri Noventra menampilkan dokumentasi prototipe proyek IoT Kelompok 3, pr
 
 ## Tentang aplikasi
 
-Tujuan aplikasi ini adalah menyatukan data sensor dan beberapa kendali perangkat ESP32 dalam satu dashboard web. Sistem prototipe memantau suhu, kelembapan, parkir, gerakan, cahaya, jarak, level air, dan getaran. ESP32 juga mengendalikan aktuator seperti palang, lampu jalan, lampu lalu lintas, servo suhu, LED RGB, dan alarm.
+Tujuan aplikasi ini adalah menyatukan data sensor dan beberapa kendali perangkat ESP32 dalam satu dashboard web. Sistem prototipe memantau suhu, kelembapan, parkir, gerakan, cahaya, jarak, level air, dan getaran. ESP32 juga mengendalikan aktuator seperti palang, lampu jalan, lampu lalu lintas, servo suhu, pompa air, LED RGB, dan alarm.
 
-Alamat web yang dikonfigurasi pada firmware saat ini adalah [smarcityandhome.vercel.app](https://smarcityandhome.vercel.app/). Aplikasi dapat dibuka melalui browser desktop maupun ponsel. Splash screen tampil sekitar lima detik, lalu pengguna dapat login atau mendaftar sebelum masuk dashboard. Setelah login, aplikasi menampilkan animasi loading singkat sebelum dashboard. Akun baru otomatis memiliki role public.
+Alamat web yang dikonfigurasi pada firmware saat ini adalah [smarcityandhome.vercel.app](https://smarcityandhome.vercel.app/). Aplikasi dapat dibuka melalui browser desktop maupun ponsel. Urutan awal aplikasi adalah splash screen sekitar lima detik, landing page, lalu tombol **Masuk ke dashboard** menuju formulir login. Form login menyediakan opsi **Ingat saya** untuk mempertahankan cookie sesi selama tujuh hari; jika tidak dicentang, sesi berakhir saat sesi browser ditutup. Urutan section landing page adalah Beranda, Overview, About, Services, Fitur, Galeri, FAQ, Contact, dan Footer. Overview dan Footer tetap menjadi section, tetapi tidak ditampilkan sebagai tautan navbar. Navbar sticky menyesuaikan tampilan desktop maupun ponsel dan menandai section aktif dengan pill hijau. Formulir Contact menyimpan pertanyaan ke inbox Pesan Kontak yang hanya dapat dibuka admin. Setelah login, aplikasi menampilkan animasi loading singkat sebelum dashboard. Pendaftaran akun ditutup; hubungi admin di 081292731092 untuk meminta akses. Tampilan memakai mode terang jika belum ada preferensi; pilihan mode terang/gelap disimpan di local storage dan digunakan pada splash screen serta halaman lainnya.
 
 ### Cara menggunakan web
 
-1. Buka alamat web di atas, lalu login atau daftar akun public.
-2. Periksa indikator **Sistem online** di header dan **API terhubung** di sidebar untuk status API. Status ESP32 **Terhubung** berarti sudah ada pembacaan tersimpan; cocokkan waktu pembaruan terakhir untuk melihat kapan data itu diterima.
-3. Pilih menu di sidebar untuk berpindah halaman. Di ponsel, buka sidebar dengan tombol menu.
+1. Buka alamat web di atas, pilih **Masuk ke dashboard** pada landing page, lalu login. Form menyediakan placeholder email/password dan opsi **Ingat saya**; saat proses login, dialog validasi ditampilkan, lalu popup sambutan tertutup otomatis dalam enam detik. Untuk meminta akun, hubungi admin di 081292731092.
+2. Status ESP32 **Terhubung** pada kartu ringkasan berarti sudah ada pembacaan tersimpan; cocokkan waktu pembaruan terakhir untuk melihat kapan data itu diterima.
+3. Pilih menu di sidebar untuk berpindah halaman. Admin dapat membuka **Pesan Kontak** untuk membaca pertanyaan landing page dan membalas melalui email, serta memakai **Manage User** untuk membuka form tambah akun dan aksi Duplikat, Detail, Edit, atau Hapus pada tabel. Di ponsel, buka sidebar dengan tombol menu.
 4. Gunakan **Perbarui data** untuk meminta data terbaru secara manual. Dashboard juga mengambil data otomatis setiap 1,5 detik.
-5. Untuk mengubah keluaran perangkat, buka **Kontrol ESP32**. Akun public dapat mengendalikan LED RGB dan servo suhu; akun admin hanya dapat mengendalikan lampu jalan.
+5. Untuk mengubah keluaran perangkat, buka **Kontrol ESP32**. Akun public dapat mengendalikan LED RGB dan servo suhu; akun admin dapat mengendalikan lampu jalan dan pompa air.
 
 ### Menu, section, dan widget
 
@@ -27,7 +27,7 @@ Halaman ringkasan kondisi terbaru perangkat. Widget yang tersedia:
 - **Kartu status ESP32 Smart City** menampilkan ID perangkat, status terhubung/menunggu data, dan waktu pembacaan terakhir yang diterima server.
 - **Suhu udara** dan **Kelembapan** menampilkan pembacaan terbaru DHT11. Tanda `--` berarti data belum tersedia.
 - **Parkir terisi** menampilkan jumlah kendaraan dan jumlah slot yang masih tersedia dari tiga slot.
-- **Level air** menampilkan nilai ADC sensor water level dan memberi penanda jika firmware mendeteksi banjir.
+- **Ketinggian air** menampilkan ketinggian dalam cm dan nilai ADC sensor; widget juga menunjukkan status pompa air.
 - **Tren suhu & kelembapan** menggambarkan maksimal 50 pembacaan terbaru. Sumbu waktu mengikuti waktu data diterima server.
 - **Status sensor** menampilkan kondisi getaran, banjir, lampu jalan, gerakan PIR, dan LED RGB.
 - **Ketersediaan slot parkir** memperlihatkan status Slot A, B, dan C secara terpisah. Label slot A/B pada tampilan sudah mengikuti pemetaan khusus dashboard.
@@ -39,17 +39,22 @@ Kartu kendali mengikuti role:
 
 - **Lampu RGB** hanya ditampilkan untuk public; tombol dapat menyalakan atau mematikan LED GPIO19.
 - **Lampu jalan** hanya ditampilkan untuk admin; pilih **Otomatis** untuk mengikuti LDR, **Web ON** untuk menyalakan, atau **Web OFF** untuk mematikan.
+- **Pompa air** hanya ditampilkan untuk admin. Mode jadwal mengatur satu waktu harian WIB, durasi 1–3600 detik, ambang ketinggian air 0–5 cm, serta status aktif jadwal. Pompa otomatis hanya menyala saat tinggi air mencapai atau melebihi ambang. Mode manual menyalakan pompa tanpa timer sampai tombol **Matikan** ditekan; mode manual melewati pemeriksaan ambang air.
 - **Servo suhu** hanya ditampilkan untuk public; kontrol manual dapat mengikuti mode otomatis DHT11, membuka, atau menutup servo GPIO23.
 
 Pada lampu jalan dan servo suhu, pilihan **Web ON/OFF** adalah override. Pilih **Otomatis** lagi untuk menyerahkan kendali ke sensor. Servo suhu hanya dapat dikontrol manual dari menu public dan tidak dapat dipicu lewat chatbot. Perubahan web diteruskan ke ESP32 melalui API; hasil fisiknya bergantung pada ESP32 dan koneksinya.
 
-Role public mengendalikan RGB dan servo suhu dari menu ini. Role admin hanya mengendalikan lampu jalan.
+Role public mengendalikan RGB dan servo suhu dari menu ini. Role admin mengendalikan lampu jalan dan pompa air.
 
-#### Message
+#### Notifikasi
 
-Inbox ini berisi peringatan yang dibuat ketika kondisi berubah menjadi aktif: banjir, getaran, gerakan PIR, suhu di atas 28 °C, atau seluruh slot parkir terisi. Setiap kartu menampilkan judul, rincian, waktu kejadian, tingkat keparahan, dan status sudah/belum dibaca. Badge di sidebar menunjukkan jumlah yang belum dibaca.
+Inbox notifikasi ini berisi peringatan yang dibuat ketika kondisi berubah menjadi aktif: banjir, level air yang belum memenuhi ambang pompa, getaran, gerakan PIR, suhu di atas 28 °C, atau seluruh slot parkir terisi. Setiap kartu menampilkan judul, rincian, waktu kejadian, tingkat keparahan, dan status sudah/belum dibaca. Badge di sidebar menunjukkan jumlah yang belum dibaca.
 
 Gunakan **Tandai dibaca** pada sebuah pesan atau **Tandai semua dibaca** untuk memperbarui statusnya. Semua role yang login melihat inbox yang sama tanpa batas jumlah pesan. Peringatan dibuat saat transisi kondisi menjadi aktif, bukan pada setiap pembacaan selama kondisi tersebut masih aktif.
+
+#### Pesan Kontak
+
+Formulir Contact pada landing page menerima nama, email, kategori, subjek, dan pesan. Data divalidasi lalu disimpan di MongoDB. Inbox **Pesan Kontak** hanya tersedia untuk admin, menampilkan hingga 100 pesan terbaru, serta mendukung tandai dibaca dan membalas melalui email.
 
 #### Chatbot AI
 
@@ -65,8 +70,9 @@ Menampilkan pengenalan proyek, penjelasan kemampuan pantau/otomatisasi/kendali, 
 
 #### Elemen umum
 
-- **Sidebar** berisi kelima menu dan status koneksi API. Badge **Message** tampil jika ada pesan belum dibaca.
-- **Header halaman** menunjukkan nama halaman dan status online/offline.
+- **Sidebar** berisi menu dashboard, kontrol, notifikasi, chatbot, dan galeri; admin juga melihat **Pesan Kontak** serta **Manage User**. Badge hitam **Notifikasi** tampil saat ada peringatan belum dibaca. Tombol minimalkan sidebar berada di sebelah kanan logo.
+- **Header halaman** menunjukkan nama halaman, tombol tema, serta identitas akun dengan lebar tetap; nama yang panjang dipotong dengan elipsis.
+- **Keluar** menampilkan konfirmasi beserta identitas akun sebelum sesi ditutup.
 - **Perbarui data** meminta ulang data sensor, perintah, dan pesan.
 - Tampilan responsif menyesuaikan layar desktop dan ponsel.
 
@@ -77,7 +83,7 @@ Tidak semua data yang dikirim firmware memiliki widget tersendiri. Jarak ultraso
 - Node.js 20.9 atau lebih baru (proyek ini memakai Node.js 22).
 - Next.js, React, Tailwind CSS, MongoDB Node.js Driver, Recharts, dan NVIDIA NIM untuk chatbot.
 - MongoDB database: `smart_home_city`.
-- Collections: `sensor_readings` (capped, maksimum 50 dokumen) dan `device_commands`. Jika `sensor_readings` sudah ada sebagai collection biasa, data lamanya dipertahankan dan aplikasi menggunakan `sensor_readings_latest50` sebagai collection capped.
+- Collections: `sensor_readings` (capped, maksimum 50 dokumen), `device_commands`, dan `contact_messages`. Jika `sensor_readings` sudah ada sebagai collection biasa, data lamanya dipertahankan dan aplikasi menggunakan `sensor_readings_latest50` sebagai collection capped.
 
 ## Skema MongoDB
 
@@ -102,6 +108,10 @@ Tidak semua data yang dikirim firmware memiliki widget tersendiri. Jarak ultraso
   "streetLightOn": "boolean",
   "temperatureServoOpen": "boolean (opsional untuk firmware lama)",
   "waterLevelRaw": "number",
+  "waterLevelCm": "number (opsional untuk firmware lama)",
+  "pumpOn": "boolean (opsional untuk firmware lama)",
+  "lowWaterAlert": "boolean (opsional untuk firmware lama)",
+  "wateringStatus": "string (opsional untuk firmware lama)",
   "floodDetected": "boolean",
   "vibrationDetected": "boolean",
   "rgbLedOn": "boolean",
@@ -111,7 +121,7 @@ Tidak semua data yang dikirim firmware memiliki widget tersendiri. Jarak ultraso
 }
 ```
 
-`device_commands` menyimpan status LED RGB dan override opsional `streetLightOverride` serta `temperatureServoOverride`. Nilai override `true`/`false` memilih kontrol web; `null` mengembalikan perangkat ke mode otomatis sensor.
+`device_commands` menyimpan status LED RGB, override opsional `streetLightOverride` dan `temperatureServoOverride`, serta konfigurasi pompa. Contoh field `pump`: `{"mode":"schedule","manualOn":false,"scheduleEnabled":true,"scheduleTime":"15:55","durationSeconds":10,"minWaterLevelCm":1}`. Mode `manual` dan `manualOn:true` membuat pompa menyala terus sampai perintah manual OFF diterima. Nilai override lampu jalan `true`/`false` memilih kontrol web; `null` mengembalikan perangkat ke mode otomatis sensor.
 
 Pada dashboard, label Slot A dan Slot B ditukar: `parking.slotAOccupied` (IR A/GPIO36) ditampilkan sebagai Slot B, sedangkan `parking.slotBOccupied` (IR B/GPIO39) ditampilkan sebagai Slot A. Data mentah API dan jumlah total slot tidak berubah.
 
@@ -131,17 +141,21 @@ Collection pembacaan aktif adalah capped collection MongoDB dengan `max: 50`. Sa
 
 - `POST /api/readings` — menerima satu pembacaan sensor dari ESP32.
 - `GET /api/readings?limit=50` — membaca paling banyak 50 data terbaru setelah login.
-- `GET /api/commands` — membaca status LED dan override perangkat.
-- `POST /api/commands` — memerlukan login; admin hanya dapat mengirim `streetLightOverride`, sedangkan public hanya dapat mengirim `rgbLedOn` atau `temperatureServoOverride`.
+- `GET /api/commands` — membaca status LED, override perangkat, dan konfigurasi pompa untuk dashboard/ESP32.
+- `POST /api/commands` — memerlukan login; admin dapat mengirim `streetLightOverride` atau satu objek konfigurasi `pump`, sedangkan public hanya dapat mengirim `rgbLedOn` atau `temperatureServoOverride`.
 - `GET /api/messages` — memerlukan login; mengambil semua inbox dan jumlah pesan belum dibaca.
 - `POST /api/messages` dengan `{"ids":["<message-id>"]}` atau `{"all":true}` — memerlukan login dan menandai pesan sudah dibaca.
 - `POST /api/chat` — memerlukan login; public dapat mengontrol RGB dan admin dapat mengontrol lampu jalan. Servo suhu tidak dikendalikan lewat chatbot.
-- `POST /api/auth/register` — membuat akun public (role tidak dapat dipilih dari request).
+- `POST /api/auth/register` — pendaftaran ditutup; response `403` meminta pengguna menghubungi admin di 081292731092.
 - `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` — mengelola sesi login.
+- `GET /api/admin/users` — memerlukan role admin; mengambil daftar akun tanpa mengirim hash password.
+- `POST /api/admin/users` — memerlukan role admin; membuat akun dengan nama, email, password awal, dan role.
+- `PATCH /api/admin/users` — memerlukan role admin; memperbarui nama atau role. Akun admin yang sedang dipakai tidak dapat diturunkan menjadi public.
+- `DELETE /api/admin/users` — memerlukan role admin; menghapus akun lain. Akun yang sedang dipakai dan admin terakhir tidak dapat dihapus.
 
-Pesan dibuat saat sensor berubah menjadi kondisi banjir, getaran, gerakan, suhu di atas 28 °C, atau parkir penuh. Dashboard memeriksa data dan badge pesan setiap 1,5 detik; membuka pesan menandainya sudah dibaca dan mengurangi angka badge.
+Pesan dibuat saat sensor berubah menjadi kondisi banjir, air tidak memenuhi ambang jadwal pompa, getaran, gerakan, suhu di atas 28 °C, atau parkir penuh. Dashboard memeriksa data dan badge pesan setiap 1,5 detik; membuka pesan menandainya sudah dibaca dan mengurangi angka badge.
 
-Dashboard memeriksa API setiap 1,5 detik. ESP32 mengirim telemetri setiap 1 detik dan memeriksa perintah setiap 250 ms melalui task jaringan prioritas tinggi, terpisah dari pengiriman telemetri agar pengiriman data sensor tidak menahan kontrol web. Palang PIR dan ultrasonik kembali tertutup 3 detik setelah pemicunya berhenti. Override web untuk lampu jalan atau servo suhu diterapkan segera setelah perintah diterima; mode otomatis sensor tetap tersedia. Polling ini juga kompatibel dengan deployment serverless Vercel tanpa koneksi WebSocket permanen.
+Dashboard memeriksa API setiap 1,5 detik. ESP32 mengirim telemetri dan memeriksa perintah setiap 1 detik melalui task jaringan terpisah agar pengiriman data sensor tidak menahan kontrol web. Palang PIR dan ultrasonik kembali tertutup 3 detik setelah pemicunya berhenti. Override web untuk lampu jalan atau servo suhu serta konfigurasi pompa diterapkan setelah perintah diterima; mode otomatis sensor tetap tersedia. Polling ini juga kompatibel dengan deployment serverless Vercel tanpa koneksi WebSocket permanen.
 
 ## Chatbot NVIDIA NIM
 
@@ -157,7 +171,7 @@ Key hanya dibaca server-side; tidak pernah dikirim ke browser. Setiap pertanyaan
 
 Custom system prompt chatbot dapat diedit di `src/lib/chat-prompt.ts`. Instruksi format jawabannya menggunakan Markdown; dashboard merender heading, teks tebal, daftar, tabel, dan blok kode dengan styling khusus.
 
-API dashboard memerlukan sesi login dengan cookie `HttpOnly`, `SameSite=Lax`, dan role yang diverifikasi server. Password user disimpan sebagai hash scrypt. Registrasi publik selalu membuat role `public`; role tidak dapat dipilih dari formulir. ESP32 tetap memakai `POST /api/readings` untuk mengirim telemetri dan `GET /api/commands` untuk mengambil perintah agar firmware yang ada tetap kompatibel.
+API dashboard memerlukan sesi login dengan cookie `HttpOnly`, `SameSite=Lax`, dan role yang diverifikasi server. Cookie sesi tidak persisten secara default; opsi **Ingat saya** menetapkan masa cookie menjadi tujuh hari. Password user disimpan sebagai hash scrypt. Pendaftaran akun melalui API publik ditutup; akun baru dibuat oleh admin. ESP32 tetap memakai `POST /api/readings` untuk mengirim telemetri dan `GET /api/commands` untuk mengambil perintah agar firmware yang ada tetap kompatibel.
 
 ## Deploy ke Vercel
 
@@ -175,17 +189,17 @@ API dashboard memerlukan sesi login dengan cookie `HttpOnly`, `SameSite=Lax`, da
 
 ## Menghubungkan ESP32
 
-Sketch firmware ada di `Code_iot_esp_32_Update/Code_iot_esp_32_Update.ino`. Isi `WIFI_SSID` dan `WIFI_PASSWORD` langsung di bagian atas file sketch sebelum upload. ESP32 klasik memerlukan jaringan Wi-Fi 2,4 GHz.
+Kode firmware terbaru yang mencakup kontrol pompa ada di `Code_iot_esp_32.txt`. Untuk upload melalui Arduino IDE, salin kode tersebut ke sketch bernama `Code_iot_esp_32.ino`, lalu isi `WIFI_SSID` dan `WIFI_PASSWORD` di bagian atas sketch. ESP32 klasik memerlukan jaringan Wi-Fi 2,4 GHz.
 
 1. Pasang library ArduinoJson, DHT sensor library, LiquidCrystal I2C, dan ESP32Servo di Arduino IDE.
 2. Isi nama Wi-Fi 2,4 GHz dan password pada konstanta `WIFI_SSID` dan `WIFI_PASSWORD` di file sketch.
-3. Buka `Code_iot_esp_32_Update/Code_iot_esp_32_Update.ino` di Arduino IDE.
+3. Buka sketch `Code_iot_esp_32.ino` yang telah disiapkan dari kode terbaru di atas.
 4. Pilih board dan port ESP32, lalu upload.
-5. Pastikan ESP32 tersambung ke internet. Mode kontrol lampu jalan dan servo suhu dapat dipilih dari menu Kontrol ESP32 di dashboard.
+5. Pastikan ESP32 tersambung ke internet. Kontrol lampu jalan, pompa, dan servo suhu mengikuti role serta konfigurasi masing-masing pada menu Kontrol ESP32 di dashboard.
 
 Untuk mengganti Wi-Fi, edit nilai `WIFI_SSID` dan `WIFI_PASSWORD` di file sketch. Jangan publikasikan sketch yang berisi kredensial Wi-Fi.
 
-Firmware mempertahankan sensor yang sudah ada pada sketch awal (ultrasonik, PIR, IR parkir, LDR, water-level, SW-420, DHT11, lampu lalu lintas, servo, buzzer, dan LCD) serta mengirim nilainya ke API. Servo palang kembali ke posisi awal 3 detik setelah pemicu sensor berhenti; servo suhu dan lampu jalan memiliki mode otomatis serta override web.
+Firmware mempertahankan sensor yang sudah ada pada sketch awal (ultrasonik, PIR, IR parkir, LDR, water-level, SW-420, DHT11, lampu lalu lintas, servo, buzzer, dan LCD) serta mengirim nilainya ke API. Servo palang kembali ke posisi awal 3 detik setelah pemicu sensor berhenti; servo suhu dan lampu jalan memiliki mode otomatis serta override web. Kontrol pompa memakai jadwal WIB dan pemeriksaan ambang air, atau mode manual tanpa timer.
 
 ESP32 klasik hanya mendukung Wi-Fi 2,4 GHz. Jika jaringan yang dipilih hanya berjalan pada 5 GHz, aktifkan/pilih SSID 2,4 GHz dari router atau hotspot; jaringan 2,4 GHz dan 5 GHz boleh memakai nama berbeda.
 

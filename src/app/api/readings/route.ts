@@ -47,6 +47,15 @@ function isReadingPayload(
     isBoolean(reading.streetLightOn) &&
     (reading.temperatureServoOpen === undefined ||
       isBoolean(reading.temperatureServoOpen)) &&
+    (reading.pumpOn === undefined || isBoolean(reading.pumpOn)) &&
+    (reading.lowWaterAlert === undefined ||
+      isBoolean(reading.lowWaterAlert)) &&
+    (reading.waterLevelCm === undefined ||
+      (typeof reading.waterLevelCm === "number" &&
+        Number.isFinite(reading.waterLevelCm))) &&
+    (reading.wateringStatus === undefined ||
+      (typeof reading.wateringStatus === "string" &&
+        reading.wateringStatus.length <= 40)) &&
     Number.isInteger(reading.waterLevelRaw) &&
     isBoolean(reading.floodDetected) &&
     isBoolean(reading.vibrationDetected) &&
@@ -107,6 +116,23 @@ function createAlertMessages(
       title: "Gerakan terdeteksi",
       body: "Sensor PIR mendeteksi gerakan dan membuka palang keluar.",
       severity: "info",
+      occurredAt,
+      isRead: false,
+      readAt: null,
+    });
+  }
+
+  if (risingEdge(current.lowWaterAlert ?? false, previous?.lowWaterAlert ?? false)) {
+    const waterLevel = current.waterLevelCm;
+    alerts.push({
+      deviceId: current.deviceId,
+      type: "pump-low-water",
+      title: "Pompa tidak berjalan",
+      body:
+        waterLevel === undefined
+          ? "Jadwal pompa dilewati karena ketinggian air belum memenuhi ambang."
+          : `Jadwal pompa dilewati. Ketinggian air saat ini ${waterLevel.toFixed(2)} cm, belum memenuhi ambang yang diatur.`,
+      severity: "warning",
       occurredAt,
       isRead: false,
       readAt: null,

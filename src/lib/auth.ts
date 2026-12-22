@@ -17,9 +17,14 @@ const sessionMaxAgeSeconds = 60 * 60 * 24 * 7;
 export type AuthRole = "admin" | "public";
 export type SessionUser = {
   id: string;
+  name: string;
   email: string;
   role: AuthRole;
 };
+
+export function getUserDisplayName(user: { name?: string; email: string }) {
+  return user.name?.trim() || user.email.split("@")[0] || user.email;
+}
 
 function getCookieValue(request: Request, name: string) {
   const cookieHeader = request.headers.get("cookie");
@@ -48,13 +53,17 @@ function createSessionToken(userId: string) {
   return `${payload}.${signature}`;
 }
 
-export function setSessionCookie(response: NextResponse, userId: string) {
+export function setSessionCookie(
+  response: NextResponse,
+  userId: string,
+  rememberMe = true,
+) {
   response.cookies.set(sessionCookieName, createSessionToken(userId), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: sessionMaxAgeSeconds,
+    ...(rememberMe ? { maxAge: sessionMaxAgeSeconds } : {}),
   });
 }
 
@@ -114,6 +123,11 @@ export async function getAuthenticatedUser(
   );
   if (!user || (user.role !== "admin" && user.role !== "public")) return null;
 
-  return { id: user._id.toString(), email: user.email, role: user.role };
+  return {
+    id: user._id.toString(),
+    name: getUserDisplayName(user),
+    email: user.email,
+    role: user.role,
+  };
 }
 

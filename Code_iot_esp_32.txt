@@ -1,3 +1,5 @@
+// Firmware ESP32 Smart City dengan kontrol pompa air.
+
 #include <ESP32Servo.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
@@ -7,16 +9,47 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
-#include "esp32_secrets.h"
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
+#include <time.h>
+
+const char* const WIFI_SSID = "nan";
+const char* const WIFI_PASSWORD = "1515wulan";
 
 const char* API_READINGS_URL = "https://smarcityandhome.vercel.app/api/readings";
 const char* API_COMMANDS_URL = "https://smarcityandhome.vercel.app/api/commands";
 const char* DEVICE_ID = "esp32-smart-city";
 #define API_USE_HTTPS 1
 
-const unsigned long INTERVAL_KIRIM_API = 2000UL;
+const unsigned long INTERVAL_KIRIM_API = 1000UL;
 const unsigned long INTERVAL_CEK_PERINTAH = 1000UL;
 const unsigned long INTERVAL_WIFI_ULANG = 10000UL;
+const unsigned long INTERVAL_ULTRASONIC_US = 60000UL;
+const unsigned long TIMEOUT_ULTRASONIC_US = 30000UL;
+
+struct PaketTelemetri {
+  char payload[768];
+};
+
+struct PaketPerintah {
+  bool rgbLedOn;
+  bool streetLightOverrideEnabled;
+  bool streetLightOverride;
+  bool temperatureServoOverrideEnabled;
+  bool temperatureServoOverride;
+  bool pumpSettingsPresent;
+  bool pumpManualMode;
+  bool pumpManualOn;
+  bool pumpScheduleEnabled;
+  int pumpScheduleHour;
+  int pumpScheduleMinute;
+  unsigned int pumpDurationSeconds;
+  float pumpMinWaterLevelCm;
+  char updatedAt[32];
+};
+
+QueueHandle_t antreanTelemetri = nullptr;
+QueueHandle_t antreanPerintah = nullptr;
 
 // =================================
 // PIN ULTRASONIC
@@ -36,7 +69,7 @@ const unsigned long INTERVAL_WIFI_ULANG = 10000UL;
 #define PIR_PIN 14
 
 // =================================
-// PIN IR SENSOR SLOT PARKIR
+// PIN OUTPUT SENSOR SLOT PARKIR
 // =================================
 #define IR_SLOT_A_PIN 36
 #define IR_SLOT_B_PIN 39
@@ -55,17 +88,16 @@ const unsigned long INTERVAL_WIFI_ULANG = 10000UL;
 #define LED_JALAN_PIN 26
 
 // =================================
-// PIN TRAFFIC LIGHT
-// =================================
-#define TRAFFIC_RED_PIN 32
-#define TRAFFIC_YELLOW_PIN 15
-#define TRAFFIC_GREEN_PIN 2
-
-// =================================
 // PIN WATER LEVEL DAN BUZZER
 // =================================
 #define WATER_LEVEL_PIN 35
 #define BUZZER_PIN 27
+
+// =================================
+// PIN RELAY POMPA PENYIRAMAN
+// (memakai GPIO32 bekas traffic light merah)
+// =================================
+#define POMPA_RELAY_PIN 32
 
 // =================================
 // PIN SENSOR GETARAN SW-420
@@ -116,19 +148,15 @@ const int posisiAwal = 0;
 const int posisiAktif = 90;
 
 // =================================
-// BATAS JARAK ULTRASONIC
+// PENGATURAN PALANG
 // =================================
 const int batasJarak = 10;
 
 // =================================
 // WAKTU TUNGGU PALANG
 // =================================
-const unsigned long waktuTunggu = 10000UL;
-
-// =================================
-// WAKTU TRAFFIC LIGHT
-// =================================
-const unsigned long waktuTrafficLight = 10000UL;
+const unsigned long waktuTunggu = 3000UL;
+const unsigned long waktuTundaOverrideWeb = 10000UL;
 
 // =================================
 // KONDISI SENSOR IR
@@ -155,11 +183,38 @@ const int LED_RGB_ON_LEVEL = HIGH;
 // =================================
 // PENGATURAN WATER LEVEL
 // =================================
-const int BATAS_BANJIR = 500;
+// Batas banjir dalam cm (harus lebih tinggi dari ambang air cukup pompa)
+// supaya alarm banjir tidak bunyi saat air sekadar cukup untuk menyiram).
+const float BATAS_BANJIR_CM = 4.0;
 const int JUMLAH_SAMPEL_AIR = 10;
 
 const unsigned long INTERVAL_BACA_AIR = 100UL;
 const unsigned long INTERVAL_SERIAL_AIR = 500UL;
+
+// =================================
+// PENGATURAN POMPA PENYIRAMAN (RELAY)
+// =================================
+// Nilai awal dipakai sampai konfigurasi pompa diterima dari API.
+int jadwalPompaJam = 15;
+int jadwalPompaMenit = 55;
+bool jadwalPompaAktif = true;
+bool modePompaManual = false;
+bool perintahPompaManualNyala = false;
+float batasAirCukupCm = 1.0f;
+unsigned int durasiSiramDetik = 10;
+
+// Kebanyakan modul relay 1 channel aktif LOW (IN=LOW -> relay ON).
+// Jika relay Anda aktif HIGH, ubah RELAY_ON_LEVEL menjadi HIGH.
+const int RELAY_ON_LEVEL = LOW;
+
+// Zona waktu WIB = UTC+7
+const long GMT_OFFSET_DETIK = 7 * 3600;
+const int DAYLIGHT_OFFSET_DETIK = 0;
+
+// Perintah Serial Monitor (115200):
+//   1 = pompa nyala manual, 0 = pompa mati
+//   w = jalankan pengecekan penyiraman SEKARANG (tes tanpa tunggu jam)
+//   j = tampilkan jam sekarang dan jadwal
 
 // =================================
 // PENGATURAN BUZZER
@@ -175,7 +230,10 @@ const int GETARAN_DETECTED_LEVEL = LOW;
 // =================================
 // KALIBRASI KETINGGIAN AIR
 // =================================
-const bool KALIBRASI_AKTIF = false;
+// PENTING: tiga nilai di bawah masih PERKIRAAN.
+// Ganti dengan hasil ukur: celupkan sensor sampai tinggi yang diketahui,
+// catat "Nilai ADC Sensor" di Serial Monitor, lalu isi di sini.
+const bool KALIBRASI_AKTIF = true;
 
 const int NILAI_ADC_KERING = 0;
 const int NILAI_ADC_REFERENSI = 2000;
@@ -199,10 +257,25 @@ bool statusLampuJalan = false;
 
 // =================================
 // STATUS LED RGB (PIN B / GPIO19)
-// Sementara dibuat true (nyala).
-// Nanti nilai ini diisi dari API.
 // =================================
 bool statusLampuRGB = false;
+bool overrideLampuJalanAktif = false;
+bool statusLampuJalanManual = false;
+bool overrideLampuJalanTertunda = false;
+bool statusLampuJalanTertunda = false;
+unsigned long waktuMulaiTundaLampuJalan = 0;
+bool overrideServoSuhuAktif = false;
+bool statusServoSuhuManual = false;
+bool overrideServoSuhuTertunda = false;
+bool statusServoSuhuTertunda = false;
+unsigned long waktuMulaiTundaServoSuhu = 0;
+char updatedAtPerintahTerakhir[32] = "";
+bool statusPerintahLampuJalanDiketahui = false;
+bool statusPerintahServoSuhuDiketahui = false;
+bool perintahLampuJalanAktif = false;
+bool nilaiPerintahLampuJalan = false;
+bool perintahServoSuhuAktif = false;
+bool nilaiPerintahServoSuhu = false;
 
 bool slotATerisi = false;
 bool slotBTerisi = false;
@@ -215,15 +288,17 @@ bool suhuValid = false;
 unsigned long waktuKirimApiTerakhir = 0;
 unsigned long waktuCekPerintahTerakhir = 0;
 unsigned long waktuCobaWiFiTerakhir = 0;
+unsigned long waktuTriggerUltrasonik = 0;
+unsigned long waktuMulaiEcho = 0;
+unsigned long waktuMulaiPulsaTrigger = 0;
+unsigned long waktuSampelAirTerakhir = 0;
+long totalSampelAir = 0;
+int jumlahSampelAir = 0;
+int statusPengukuranUltrasonik = 0;
 
-// =================================
-// STATUS TRAFFIC LIGHT
-// 0 = Hijau
-// 1 = Kuning
-// 2 = Merah
-// =================================
-int statusTrafficLight = 0;
-unsigned long waktuTrafficTerakhir = 0;
+void aturOverrideLampuJalan(bool enabled, bool value);
+void aturOverrideServoSuhu(bool enabled, bool value);
+float hitungTinggiAir(int nilaiADC);
 
 // =================================
 // STATUS WATER LEVEL
@@ -231,10 +306,19 @@ unsigned long waktuTrafficTerakhir = 0;
 bool statusBanjir = false;
 bool statusBanjirSebelumnya = false;
 
-unsigned long waktuBacaAirTerakhir = 0;
 unsigned long waktuSerialAirTerakhir = 0;
 
 int nilaiAirTerakhir = 0;
+
+// =================================
+// STATUS POMPA AIR
+// =================================
+bool statusPompa = false;
+bool pompaOtomatisAktif = false;
+unsigned long waktuMulaiSiram = 0;
+bool notifAirKurang = false;
+const char* statusPenyiraman = "idle";
+int kunciJadwalTerakhir = -1;
 
 // =================================
 // STATUS SENSOR GETARAN
@@ -295,9 +379,18 @@ void cekSlotParkir() {
   bool slotB = digitalRead(IR_SLOT_B_PIN) == IR_DETECTED_LEVEL;
   bool slotC = digitalRead(IR_SLOT_C_PIN) == IR_DETECTED_LEVEL;
 
+  static bool slotSudahDitampilkan = false;
+  bool berubah = !slotSudahDitampilkan ||
+                 slotA != slotATerisi ||
+                 slotB != slotBTerisi ||
+                 slotC != slotCTerisi;
+
   slotATerisi = slotA;
   slotBTerisi = slotB;
   slotCTerisi = slotC;
+
+  if (!berubah) return;
+  slotSudahDitampilkan = true;
 
   int jumlahTerisi = 0;
 
@@ -313,9 +406,9 @@ void cekSlotParkir() {
   snprintf(
     baris1,
     sizeof(baris1),
-    "A:%c B:%c C:%c",
-    slotA ? 'I' : 'K',
+    "OA:%c OB:%c OC:%c",
     slotB ? 'I' : 'K',
+    slotA ? 'I' : 'K',
     slotC ? 'I' : 'K'
   );
 
@@ -338,16 +431,16 @@ void cekSlotParkir() {
 
   Serial.println();
   Serial.println("================================");
-  Serial.println("       STATUS SLOT PARKIR");
+  Serial.println("      OUTPUT SLOT PARKIR");
   Serial.println("================================");
 
-  Serial.print("Slot A : ");
-  Serial.println(slotA ? "TERISI" : "KOSONG");
-
-  Serial.print("Slot B : ");
+  Serial.print("Output A : ");
   Serial.println(slotB ? "TERISI" : "KOSONG");
 
-  Serial.print("Slot C : ");
+  Serial.print("Output B : ");
+  Serial.println(slotA ? "TERISI" : "KOSONG");
+
+  Serial.print("Output C : ");
   Serial.println(slotC ? "TERISI" : "KOSONG");
 
   Serial.println("--------------------------------");
@@ -372,12 +465,18 @@ void cekSlotParkir() {
 // =================================
 // FUNGSI LDR DAN LED LAMPU JALAN
 // =================================
-void cekLampuJalan() {
+void terapkanStatusLampuJalan() {
+  if (overrideLampuJalanTertunda &&
+      millis() - waktuMulaiTundaLampuJalan >= waktuTundaOverrideWeb) {
+    overrideLampuJalanTertunda = false;
+    overrideLampuJalanAktif = true;
+    statusLampuJalanManual = statusLampuJalanTertunda;
+    Serial.println("Override lampu jalan dari web diterapkan.");
+  }
 
-  int nilaiLDR = analogRead(LDR_PIN);
-  nilaiLDRTerakhir = nilaiLDR;
-
-  statusLampuJalan = (nilaiLDR >= BATAS_LDR);
+  statusLampuJalan = overrideLampuJalanAktif ?
+                     statusLampuJalanManual :
+                     nilaiLDRTerakhir >= BATAS_LDR;
 
   digitalWrite(
     LED_JALAN_PIN,
@@ -385,34 +484,42 @@ void cekLampuJalan() {
     LED_ON_LEVEL :
     (LED_ON_LEVEL == HIGH ? LOW : HIGH)
   );
+}
 
-  Serial.println();
-  Serial.println("================================");
-  Serial.println("      STATUS LAMPU JALAN");
-  Serial.println("================================");
+void cekLampuJalan() {
 
-  Serial.print("Nilai sensor LDR : ");
-  Serial.println(nilaiLDR);
+  int nilaiLDR = analogRead(LDR_PIN);
+  nilaiLDRTerakhir = nilaiLDR;
 
-  if (statusLampuJalan) {
+  terapkanStatusLampuJalan();
+}
 
-    Serial.println("Kondisi           : GELAP");
-    Serial.println("LED Lampu Jalan   : MENYALA");
+void aturOverrideLampuJalan(bool enabled, bool value) {
+  overrideLampuJalanTertunda = false;
+  overrideLampuJalanAktif = false;
 
-  } else {
-
-    Serial.println("Kondisi           : TERANG");
-    Serial.println("LED Lampu Jalan   : MATI");
+  if (!enabled) {
+    terapkanStatusLampuJalan();
+    return;
   }
 
-  Serial.println("================================");
+  if (nilaiLDRTerakhir >= BATAS_LDR) {
+    statusLampuJalanTertunda = value;
+    waktuMulaiTundaLampuJalan = millis();
+    overrideLampuJalanTertunda = true;
+    Serial.println("Override lampu jalan dijadwalkan 10 detik.");
+    return;
+  }
+
+  overrideLampuJalanAktif = true;
+  statusLampuJalanManual = value;
+  terapkanStatusLampuJalan();
 }
 
 // =================================
 // FUNGSI MENGATUR LED RGB
 // Saat ini hanya pin B (GPIO19) yang dipakai.
 // R dan G dibiarkan mati.
-// Nilai statusLampuRGB nanti dari API.
 // =================================
 void aturLampuRGB() {
 
@@ -433,55 +540,6 @@ void aturLampuRGB() {
     (LED_RGB_ON_LEVEL == HIGH ? LOW : HIGH)
   );
 
-  Serial.println();
-  Serial.println("================================");
-  Serial.println("         STATUS LED RGB");
-  Serial.println("================================");
-
-  Serial.print("LED RGB (B/GPIO19) : ");
-  Serial.println(statusLampuRGB ? "MENYALA" : "MATI");
-
-  Serial.println("================================");
-}
-
-// =================================
-// FUNGSI TRAFFIC LIGHT
-// =================================
-void cekTrafficLight() {
-
-  unsigned long waktuSekarang = millis();
-
-  if (
-    waktuSekarang - waktuTrafficTerakhir
-    >= waktuTrafficLight
-  ) {
-
-    waktuTrafficTerakhir = waktuSekarang;
-
-    if (statusTrafficLight == 0) {
-      statusTrafficLight = 1;
-    }
-    else if (statusTrafficLight == 1) {
-      statusTrafficLight = 2;
-    }
-    else {
-      statusTrafficLight = 0;
-    }
-  }
-
-  digitalWrite(TRAFFIC_RED_PIN, LOW);
-  digitalWrite(TRAFFIC_YELLOW_PIN, LOW);
-  digitalWrite(TRAFFIC_GREEN_PIN, LOW);
-
-  if (statusTrafficLight == 0) {
-    digitalWrite(TRAFFIC_GREEN_PIN, HIGH);
-  }
-  else if (statusTrafficLight == 1) {
-    digitalWrite(TRAFFIC_YELLOW_PIN, HIGH);
-  }
-  else {
-    digitalWrite(TRAFFIC_RED_PIN, HIGH);
-  }
 }
 
 // =================================
@@ -522,12 +580,76 @@ void cekPerintahLampuDariAPI() {
 
   int kodeHTTP = http.GET();
   if (kodeHTTP == HTTP_CODE_OK) {
-    StaticJsonDocument<256> dokumen;
+    StaticJsonDocument<768> dokumen;
     DeserializationError error = deserializeJson(dokumen, http.getString());
     if (!error && dokumen["deviceId"] == DEVICE_ID &&
         dokumen["rgbLedOn"].is<bool>()) {
-      statusLampuRGB = dokumen["rgbLedOn"].as<bool>();
-      aturLampuRGB();
+      const char* updatedAt = dokumen["updatedAt"] | "";
+      if (updatedAt[0] != '\0' && antreanPerintah != nullptr) {
+        PaketPerintah perintah = {};
+        perintah.rgbLedOn = dokumen["rgbLedOn"].as<bool>();
+        perintah.streetLightOverrideEnabled =
+          dokumen["streetLightOverride"].is<bool>();
+        perintah.streetLightOverride =
+          dokumen["streetLightOverride"].as<bool>();
+        perintah.temperatureServoOverrideEnabled =
+          dokumen["temperatureServoOverride"].is<bool>();
+        perintah.temperatureServoOverride =
+          dokumen["temperatureServoOverride"].as<bool>();
+
+        JsonObjectConst pengaturanPompa =
+          dokumen["pump"].as<JsonObjectConst>();
+        if (!pengaturanPompa.isNull()) {
+          const char* modePompa = pengaturanPompa["mode"] | "";
+          const char* waktuJadwal = pengaturanPompa["scheduleTime"] | "";
+          bool waktuValid =
+            strlen(waktuJadwal) == 5 &&
+            waktuJadwal[2] == ':' &&
+            waktuJadwal[0] >= '0' && waktuJadwal[0] <= '2' &&
+            waktuJadwal[1] >= '0' && waktuJadwal[1] <= '9' &&
+            waktuJadwal[3] >= '0' && waktuJadwal[3] <= '5' &&
+            waktuJadwal[4] >= '0' && waktuJadwal[4] <= '9';
+          int jamJadwal =
+            waktuValid ? (waktuJadwal[0] - '0') * 10 + waktuJadwal[1] - '0' : -1;
+          int menitJadwal =
+            waktuValid ? (waktuJadwal[3] - '0') * 10 + waktuJadwal[4] - '0' : -1;
+          int durasiDetik = pengaturanPompa["durationSeconds"] | 0;
+          float ambangAir = pengaturanPompa["minWaterLevelCm"] | -1.0f;
+          bool modeValid =
+            strcmp(modePompa, "schedule") == 0 ||
+            strcmp(modePompa, "manual") == 0;
+          bool pengaturanValid =
+            modeValid &&
+            pengaturanPompa["manualOn"].is<bool>() &&
+            (strcmp(modePompa, "manual") == 0 ||
+             !pengaturanPompa["manualOn"].as<bool>()) &&
+            pengaturanPompa["scheduleEnabled"].is<bool>() &&
+            waktuValid &&
+            jamJadwal <= 23 &&
+            menitJadwal <= 59 &&
+            durasiDetik >= 1 &&
+            durasiDetik <= 3600 &&
+            ambangAir >= 0.0f &&
+            ambangAir <= 5.0f;
+
+          if (pengaturanValid) {
+            perintah.pumpSettingsPresent = true;
+            perintah.pumpManualMode = strcmp(modePompa, "manual") == 0;
+            perintah.pumpManualOn = pengaturanPompa["manualOn"].as<bool>();
+            perintah.pumpScheduleEnabled =
+              pengaturanPompa["scheduleEnabled"].as<bool>();
+            perintah.pumpScheduleHour = jamJadwal;
+            perintah.pumpScheduleMinute = menitJadwal;
+            perintah.pumpDurationSeconds = durasiDetik;
+            perintah.pumpMinWaterLevelCm = ambangAir;
+          } else {
+            Serial.println("Konfigurasi pompa dari API tidak valid; diabaikan.");
+          }
+        }
+
+        strncpy(perintah.updatedAt, updatedAt, sizeof(perintah.updatedAt) - 1);
+        xQueueOverwrite(antreanPerintah, &perintah);
+      }
     } else if (error) {
       Serial.print("JSON perintah tidak valid: ");
       Serial.println(error.c_str());
@@ -539,14 +661,14 @@ void cekPerintahLampuDariAPI() {
   http.end();
 }
 
-void kirimDataSensorKeAPI() {
-  if (WiFi.status() != WL_CONNECTED ||
+void jadwalkanDataSensorKeAPI() {
+  if (antreanTelemetri == nullptr ||
       millis() - waktuKirimApiTerakhir < INTERVAL_KIRIM_API) {
     return;
   }
-
   waktuKirimApiTerakhir = millis();
 
+  PaketTelemetri paket;
   StaticJsonDocument<768> dokumen;
   dokumen["deviceId"] = DEVICE_ID;
   if (suhuValid) {
@@ -576,16 +698,27 @@ void kirimDataSensorKeAPI() {
   dokumen["streetLightOn"] = statusLampuJalan;
   dokumen["waterLevelRaw"] = nilaiAirTerakhir;
   dokumen["floodDetected"] = statusBanjir;
+  dokumen["pumpOn"] = statusPompa;
+  dokumen["waterLevelCm"] = roundf(hitungTinggiAir(nilaiAirTerakhir) * 100.0f) / 100.0f;
+  dokumen["lowWaterAlert"] = notifAirKurang;
+  dokumen["wateringStatus"] = statusPenyiraman;
   dokumen["vibrationDetected"] = statusGetaran;
   dokumen["rgbLedOn"] = statusLampuRGB;
-  dokumen["trafficLight"] = statusTrafficLight == 0 ? "green" :
-                            statusTrafficLight == 1 ? "yellow" : "red";
   dokumen["entryGateOpen"] = statusPalangMasuk;
   dokumen["exitGateOpen"] = statusPalangKeluar;
+  dokumen["temperatureServoOpen"] = statusServoSuhuTerbuka;
 
-  String payload;
-  serializeJson(dokumen, payload);
+  size_t panjangPayload =
+    serializeJson(dokumen, paket.payload, sizeof(paket.payload));
+  if (panjangPayload == 0) {
+    Serial.println("Gagal membentuk data telemetri.");
+    return;
+  }
 
+  xQueueOverwrite(antreanTelemetri, &paket);
+}
+
+void kirimDataSensorKeAPI(const PaketTelemetri& paket) {
 #if API_USE_HTTPS
   WiFiClientSecure client;
   client.setInsecure();  // Untuk uji coba; validasi CA diperlukan untuk produksi.
@@ -601,7 +734,7 @@ void kirimDataSensorKeAPI() {
   }
 
   http.addHeader("Content-Type", "application/json");
-  int kodeHTTP = http.POST(payload);
+  int kodeHTTP = http.POST(paket.payload);
   if (kodeHTTP == HTTP_CODE_CREATED) {
     Serial.println("Data sensor berhasil dikirim ke API.");
   } else {
@@ -611,21 +744,28 @@ void kirimDataSensorKeAPI() {
   http.end();
 }
 
+void tugasJaringan(void* parameter) {
+  (void)parameter;
+  PaketTelemetri paket;
+
+  for (;;) {
+    jagaKoneksiWiFi();
+
+    if (WiFi.status() == WL_CONNECTED &&
+        xQueueReceive(antreanTelemetri, &paket, 0) == pdTRUE) {
+      kirimDataSensorKeAPI(paket);
+    }
+
+    cekPerintahLampuDariAPI();
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}
+
 // =================================
 // FUNGSI MEMBACA WATER LEVEL
 // =================================
 int bacaWaterLevel() {
-
-  long totalNilai = 0;
-
-  for (int i = 0; i < JUMLAH_SAMPEL_AIR; i++) {
-
-    totalNilai += analogRead(WATER_LEVEL_PIN);
-
-    delay(2);
-  }
-
-  return totalNilai / JUMLAH_SAMPEL_AIR;
+  return analogRead(WATER_LEVEL_PIN);
 }
 
 // =================================
@@ -707,28 +847,184 @@ void cekBuzzer() {
 }
 
 // =================================
+// FUNGSI POMPA PENYIRAMAN
+// =================================
+void aturRelayPompa(bool nyala) {
+  statusPompa = nyala;
+  digitalWrite(
+    POMPA_RELAY_PIN,
+    nyala ?
+    RELAY_ON_LEVEL :
+    (RELAY_ON_LEVEL == HIGH ? LOW : HIGH)
+  );
+  Serial.println(nyala ? "Pompa: NYALA" : "Pompa: MATI");
+}
+
+bool ambilWaktuSekarang(struct tm* waktu) {
+  time_t sekarang;
+  time(&sekarang);
+  localtime_r(&sekarang, waktu);
+  // Tahun <= 2016 berarti jam belum sinkron dengan NTP
+  return waktu->tm_year > (2016 - 1900);
+}
+
+void periksaDanSiram(const char* pemicu) {
+
+  if (modePompaManual) {
+    Serial.println("Jadwal diabaikan: pompa sedang dalam mode manual.");
+    return;
+  }
+  if (!jadwalPompaAktif) {
+    Serial.println("Jadwal diabaikan: jadwal otomatis sedang nonaktif.");
+    statusPenyiraman = "schedule_disabled";
+    return;
+  }
+
+  float tinggi = hitungTinggiAir(nilaiAirTerakhir);
+
+  Serial.println();
+  Serial.println("================================");
+  Serial.println("      CEK PENYIRAMAN");
+  Serial.println("================================");
+  Serial.print("Pemicu          : ");
+  Serial.println(pemicu);
+  Serial.print("Tinggi air      : ");
+  Serial.print(tinggi, 2);
+  Serial.println(" cm");
+  Serial.print("Batas air cukup : ");
+  Serial.print(batasAirCukupCm, 1);
+  Serial.println(" cm");
+
+  if (tinggi >= batasAirCukupCm) {
+
+    notifAirKurang = false;
+    statusPenyiraman = "watering";
+    pompaOtomatisAktif = true;
+    waktuMulaiSiram = millis();
+    aturRelayPompa(true);
+
+    Serial.println("Hasil           : AIR CUKUP, pompa MENYIRAM");
+
+  } else {
+
+    notifAirKurang = true;
+    statusPenyiraman = "skipped_low_water";
+
+    Serial.println("Hasil           : AIR KURANG, pompa TIDAK menyala");
+    Serial.println("Notifikasi      : admin diminta siram manual");
+  }
+
+  Serial.println("================================");
+}
+
+void cekPenyiraman() {
+
+  // 1. Perintah dari Serial Monitor
+  if (Serial.available() > 0) {
+    char perintah = Serial.read();
+
+    if (perintah == '1') {
+      modePompaManual = true;
+      perintahPompaManualNyala = true;
+      pompaOtomatisAktif = false;
+      statusPenyiraman = "manual_on";
+      aturRelayPompa(true);
+    } else if (perintah == '0') {
+      modePompaManual = true;
+      perintahPompaManualNyala = false;
+      pompaOtomatisAktif = false;
+      statusPenyiraman = "manual_off";
+      aturRelayPompa(false);
+    } else if (perintah == 'w') {
+      periksaDanSiram("tes manual (w)");
+    } else if (perintah == 'j') {
+      struct tm waktu;
+      if (ambilWaktuSekarang(&waktu)) {
+        Serial.printf("Jam sekarang (WIB): %02d:%02d:%02d\n",
+                      waktu.tm_hour, waktu.tm_min, waktu.tm_sec);
+      } else {
+        Serial.println("Jam belum sinkron (cek Wi-Fi / NTP).");
+      }
+      Serial.printf("Jadwal pompa: %02d:%02d WIB, %s\n",
+                    jadwalPompaJam, jadwalPompaMenit,
+                    jadwalPompaAktif ? "aktif" : "nonaktif");
+      Serial.printf("Mode pompa: %s\n",
+                    modePompaManual ? "manual" : "jadwal");
+    }
+  }
+
+  // 2. Hentikan pompa setelah durasi siram selesai
+  if (!modePompaManual &&
+      pompaOtomatisAktif &&
+      millis() - waktuMulaiSiram >= durasiSiramDetik * 1000UL) {
+    pompaOtomatisAktif = false;
+    statusPenyiraman = "done";
+    aturRelayPompa(false);
+    Serial.println("Penyiraman selesai.");
+  }
+
+  // 3. Notifikasi hilang sendiri kalau air sudah cukup lagi
+  if (notifAirKurang &&
+      hitungTinggiAir(nilaiAirTerakhir) >= batasAirCukupCm) {
+    notifAirKurang = false;
+    if (!modePompaManual &&
+        strcmp(statusPenyiraman, "skipped_low_water") == 0) {
+      statusPenyiraman = jadwalPompaAktif ? "idle" : "schedule_disabled";
+    }
+    Serial.println("Air sudah cukup lagi, notifikasi admin dihapus.");
+  }
+
+  // 4. Cek jadwal (sekali per detik)
+  static unsigned long waktuCekJadwalTerakhir = 0;
+  if (millis() - waktuCekJadwalTerakhir < 1000UL) return;
+  waktuCekJadwalTerakhir = millis();
+
+  if (modePompaManual || !jadwalPompaAktif) return;
+
+  struct tm waktu;
+  if (!ambilWaktuSekarang(&waktu)) return;
+
+  if (waktu.tm_hour == jadwalPompaJam &&
+      waktu.tm_min == jadwalPompaMenit) {
+    int kunci = waktu.tm_yday * 1440 + waktu.tm_hour * 60 + waktu.tm_min;
+
+    if (kunciJadwalTerakhir != kunci) {
+      kunciJadwalTerakhir = kunci;
+
+      char label[24];
+      snprintf(label, sizeof(label), "jadwal %02d:%02d",
+               jadwalPompaJam, jadwalPompaMenit);
+      periksaDanSiram(label);
+    }
+  }
+}
+
+// =================================
 // FUNGSI WATER LEVEL
 // =================================
 void cekWaterLevel() {
 
   unsigned long waktuSekarang = millis();
 
-  if (
-    waktuSekarang - waktuBacaAirTerakhir
-    >= INTERVAL_BACA_AIR
-  ) {
+  const unsigned long intervalSampel =
+    INTERVAL_BACA_AIR / JUMLAH_SAMPEL_AIR;
+  if (waktuSekarang - waktuSampelAirTerakhir >= intervalSampel) {
+    waktuSampelAirTerakhir = waktuSekarang;
+    totalSampelAir += bacaWaterLevel();
+    jumlahSampelAir++;
 
-    waktuBacaAirTerakhir = waktuSekarang;
+    if (jumlahSampelAir >= JUMLAH_SAMPEL_AIR) {
+      nilaiAirTerakhir = totalSampelAir / JUMLAH_SAMPEL_AIR;
+      totalSampelAir = 0;
+      jumlahSampelAir = 0;
+      statusBanjir = (hitungTinggiAir(nilaiAirTerakhir) >= BATAS_BANJIR_CM);
 
-    nilaiAirTerakhir = bacaWaterLevel();
+      if (statusBanjir && !statusBanjirSebelumnya) {
+        aktifkanAlarm("WATER LEVEL / BANJIR");
+      }
 
-    statusBanjir = (nilaiAirTerakhir >= BATAS_BANJIR);
-
-    if (statusBanjir && !statusBanjirSebelumnya) {
-      aktifkanAlarm("WATER LEVEL / BANJIR");
+      statusBanjirSebelumnya = statusBanjir;
     }
-
-    statusBanjirSebelumnya = statusBanjir;
   }
 
   if (
@@ -746,8 +1042,9 @@ void cekWaterLevel() {
     Serial.print("Nilai ADC Sensor : ");
     Serial.println(nilaiAirTerakhir);
 
-    Serial.print("Batas ADC Banjir : ");
-    Serial.println(BATAS_BANJIR);
+    Serial.print("Batas Banjir     : ");
+    Serial.print(BATAS_BANJIR_CM, 1);
+    Serial.println(" cm");
 
     if (KALIBRASI_AKTIF) {
 
@@ -766,6 +1063,12 @@ void cekWaterLevel() {
       statusBanjir ?
       "Kondisi Air      : BANJIR" :
       "Kondisi Air      : NORMAL"
+    );
+
+    Serial.println(
+      statusPompa ?
+      "Pompa            : MENYALA" :
+      "Pompa            : MATI"
     );
   }
 }
@@ -793,12 +1096,6 @@ void cekGetaran() {
 
   statusGetaranSebelumnya = statusGetaran;
 
-  Serial.print("SW-420 : ");
-  Serial.println(
-    statusGetaran ?
-    "GETARAN TERDETEKSI" :
-    "NORMAL"
-  );
 }
 
 // =================================
@@ -812,6 +1109,50 @@ void aturServoSuhu() {
     posisiAktif :
     posisiAwal
   );
+}
+
+void terapkanOverrideServoSuhuTertunda() {
+  if (!overrideServoSuhuTertunda ||
+      millis() - waktuMulaiTundaServoSuhu < waktuTundaOverrideWeb) {
+    return;
+  }
+
+  overrideServoSuhuTertunda = false;
+  overrideServoSuhuAktif = true;
+  statusServoSuhuManual = statusServoSuhuTertunda;
+  statusServoSuhuTerbuka = statusServoSuhuManual;
+  aturServoSuhu();
+  Serial.println("Override servo suhu dari web diterapkan.");
+}
+
+void aturOverrideServoSuhu(bool enabled, bool value) {
+  overrideServoSuhuTertunda = false;
+  overrideServoSuhuAktif = false;
+
+  if (!enabled) {
+    if (suhuValid) {
+      if (suhuSekarang > BATAS_SUHU) {
+        statusServoSuhuTerbuka = true;
+      } else if (suhuSekarang < BATAS_SUHU) {
+        statusServoSuhuTerbuka = false;
+      }
+    }
+    aturServoSuhu();
+    return;
+  }
+
+  if (suhuValid && suhuSekarang > BATAS_SUHU) {
+    statusServoSuhuTertunda = value;
+    waktuMulaiTundaServoSuhu = millis();
+    overrideServoSuhuTertunda = true;
+    Serial.println("Override servo suhu dijadwalkan 10 detik.");
+    return;
+  }
+
+  overrideServoSuhuAktif = true;
+  statusServoSuhuManual = value;
+  statusServoSuhuTerbuka = value;
+  aturServoSuhu();
 }
 
 // =================================
@@ -875,13 +1216,15 @@ void cekSuhuDanServo() {
   // KONTROL SERVO BERDASARKAN SUHU
   // =================================
 
-  if (suhuSekarang > BATAS_SUHU) {
+  if (!overrideServoSuhuAktif && !overrideServoSuhuTertunda &&
+      suhuSekarang > BATAS_SUHU) {
 
     // Di atas 28 derajat: buka 90 derajat
     // dan tetap terbuka selama suhu belum turun di bawah 28
     statusServoSuhuTerbuka = true;
 
-  } else if (suhuSekarang < BATAS_SUHU) {
+  } else if (!overrideServoSuhuAktif && !overrideServoSuhuTertunda &&
+             suhuSekarang < BATAS_SUHU) {
 
     // Di bawah 28 derajat: tutup ke 0 derajat
     statusServoSuhuTerbuka = false;
@@ -906,6 +1249,135 @@ void cekSuhuDanServo() {
   Serial.println("================================");
 }
 
+void bacaUltrasonikNonblocking() {
+  unsigned long waktuSekarang = micros();
+
+  if (statusPengukuranUltrasonik == 0 &&
+      waktuSekarang - waktuTriggerUltrasonik >= INTERVAL_ULTRASONIC_US) {
+    digitalWrite(TRIG_PIN, LOW);
+    waktuMulaiPulsaTrigger = waktuSekarang;
+    statusPengukuranUltrasonik = 4;
+    return;
+  }
+
+  if (statusPengukuranUltrasonik == 4 &&
+      waktuSekarang - waktuMulaiPulsaTrigger >= 2UL) {
+    digitalWrite(TRIG_PIN, HIGH);
+    waktuMulaiPulsaTrigger = waktuSekarang;
+    waktuTriggerUltrasonik = waktuSekarang;
+    statusPengukuranUltrasonik = 1;
+  }
+
+  if (statusPengukuranUltrasonik == 1 &&
+      waktuSekarang - waktuMulaiPulsaTrigger >= 10UL) {
+    digitalWrite(TRIG_PIN, LOW);
+    statusPengukuranUltrasonik = 2;
+  }
+
+  if (statusPengukuranUltrasonik == 2) {
+    if (digitalRead(ECHO_PIN) == HIGH) {
+      waktuMulaiEcho = waktuSekarang;
+      statusPengukuranUltrasonik = 3;
+    } else if (waktuSekarang - waktuTriggerUltrasonik >= TIMEOUT_ULTRASONIC_US) {
+      jarakValid = false;
+      statusPengukuranUltrasonik = 0;
+    }
+  } else if (statusPengukuranUltrasonik == 3) {
+    if (digitalRead(ECHO_PIN) == LOW) {
+      unsigned long durasi = waktuSekarang - waktuMulaiEcho;
+      jarakTerakhir = durasi * 0.0343f / 2.0f;
+      jarakValid = true;
+      statusPengukuranUltrasonik = 0;
+    } else if (waktuSekarang - waktuMulaiEcho >= TIMEOUT_ULTRASONIC_US) {
+      jarakValid = false;
+      statusPengukuranUltrasonik = 0;
+    }
+  }
+}
+
+void terapkanPerintahApiLokal() {
+  PaketPerintah perintah;
+  if (antreanPerintah != nullptr &&
+      xQueueReceive(antreanPerintah, &perintah, 0) == pdTRUE &&
+      strcmp(perintah.updatedAt, updatedAtPerintahTerakhir) != 0) {
+    strncpy(
+      updatedAtPerintahTerakhir,
+      perintah.updatedAt,
+      sizeof(updatedAtPerintahTerakhir) - 1
+    );
+
+    if (perintah.rgbLedOn != statusLampuRGB) {
+      statusLampuRGB = perintah.rgbLedOn;
+      aturLampuRGB();
+    }
+
+    if (!statusPerintahLampuJalanDiketahui ||
+        perintah.streetLightOverrideEnabled != perintahLampuJalanAktif ||
+        (perintah.streetLightOverrideEnabled &&
+         perintah.streetLightOverride != nilaiPerintahLampuJalan)) {
+      aturOverrideLampuJalan(
+        perintah.streetLightOverrideEnabled,
+        perintah.streetLightOverride
+      );
+      statusPerintahLampuJalanDiketahui = true;
+      perintahLampuJalanAktif = perintah.streetLightOverrideEnabled;
+      nilaiPerintahLampuJalan = perintah.streetLightOverride;
+    }
+
+    if (!statusPerintahServoSuhuDiketahui ||
+        perintah.temperatureServoOverrideEnabled != perintahServoSuhuAktif ||
+        (perintah.temperatureServoOverrideEnabled &&
+         perintah.temperatureServoOverride != nilaiPerintahServoSuhu)) {
+      aturOverrideServoSuhu(
+        perintah.temperatureServoOverrideEnabled,
+        perintah.temperatureServoOverride
+      );
+      statusPerintahServoSuhuDiketahui = true;
+      perintahServoSuhuAktif = perintah.temperatureServoOverrideEnabled;
+      nilaiPerintahServoSuhu = perintah.temperatureServoOverride;
+    }
+
+    if (perintah.pumpSettingsPresent) {
+      bool sebelumnyaModeManual = modePompaManual;
+      bool pengaturanBerubah =
+        modePompaManual != perintah.pumpManualMode ||
+        perintahPompaManualNyala != perintah.pumpManualOn ||
+        jadwalPompaAktif != perintah.pumpScheduleEnabled ||
+        jadwalPompaJam != perintah.pumpScheduleHour ||
+        jadwalPompaMenit != perintah.pumpScheduleMinute ||
+        durasiSiramDetik != perintah.pumpDurationSeconds ||
+        batasAirCukupCm != perintah.pumpMinWaterLevelCm;
+
+      if (pengaturanBerubah) {
+        modePompaManual = perintah.pumpManualMode;
+        perintahPompaManualNyala = perintah.pumpManualOn;
+        jadwalPompaAktif = perintah.pumpScheduleEnabled;
+        jadwalPompaJam = perintah.pumpScheduleHour;
+        jadwalPompaMenit = perintah.pumpScheduleMinute;
+        durasiSiramDetik = perintah.pumpDurationSeconds;
+        batasAirCukupCm = perintah.pumpMinWaterLevelCm;
+
+        if (modePompaManual) {
+          pompaOtomatisAktif = false;
+          statusPenyiraman =
+            perintahPompaManualNyala ? "manual_on" : "manual_off";
+          if (statusPompa != perintahPompaManualNyala) {
+            aturRelayPompa(perintahPompaManualNyala);
+          }
+        } else {
+          if (sebelumnyaModeManual || !jadwalPompaAktif) {
+            pompaOtomatisAktif = false;
+            if (statusPompa) aturRelayPompa(false);
+          }
+          statusPenyiraman = !jadwalPompaAktif
+            ? "schedule_disabled"
+            : pompaOtomatisAktif ? "watering" : "idle";
+        }
+      }
+    }
+  }
+}
+
 // =================================
 // SETUP
 // =================================
@@ -915,22 +1387,17 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   waktuCobaWiFiTerakhir = millis();
-  Serial.print("Menghubungkan Wi-Fi");
-  for (int percobaan = 0; percobaan < 20 && WiFi.status() != WL_CONNECTED; percobaan++) {
-    delay(500);
-    Serial.print(".");
-  }
-  Serial.println();
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.print("Wi-Fi tersambung. IP ESP32: ");
-    Serial.println(WiFi.localIP());
-  } else {
-    Serial.println("Wi-Fi belum tersambung; ESP32 akan mencoba lagi otomatis.");
-  }
+  Serial.println("Wi-Fi menghubungkan di latar belakang.");
+
+  // Sinkron jam dari internet (jalan sendiri setelah Wi-Fi tersambung)
+  configTime(GMT_OFFSET_DETIK, DAYLIGHT_OFFSET_DETIK,
+             "pool.ntp.org", "time.nist.gov");
+  kunciJadwalTerakhir = -1;
 
   // SETUP ULTRASONIC
   pinMode(TRIG_PIN, OUTPUT);
   pinMode(ECHO_PIN, INPUT);
+  digitalWrite(TRIG_PIN, LOW);
 
   // SETUP PIR
   pinMode(PIR_PIN, INPUT);
@@ -948,6 +1415,11 @@ void setup() {
 
   // SETUP WATER LEVEL
   pinMode(WATER_LEVEL_PIN, INPUT);
+
+  // SETUP RELAY POMPA (kondisi awal MATI)
+  pinMode(POMPA_RELAY_PIN, OUTPUT);
+  statusPompa = false;
+  aturRelayPompa(false);
 
   // SETUP SENSOR GETARAN SW-420
   pinMode(SW420_PIN, INPUT);
@@ -972,18 +1444,6 @@ void setup() {
     BUZZER_PIN,
     BUZZER_ON_LEVEL == HIGH ? LOW : HIGH
   );
-
-  // SETUP TRAFFIC LIGHT
-  pinMode(TRAFFIC_RED_PIN, OUTPUT);
-  pinMode(TRAFFIC_YELLOW_PIN, OUTPUT);
-  pinMode(TRAFFIC_GREEN_PIN, OUTPUT);
-
-  digitalWrite(TRAFFIC_RED_PIN, LOW);
-  digitalWrite(TRAFFIC_YELLOW_PIN, LOW);
-  digitalWrite(TRAFFIC_GREEN_PIN, HIGH);
-
-  statusTrafficLight = 0;
-  waktuTrafficTerakhir = millis();
 
   // =================================
   // SETUP SENSOR DHT11
@@ -1015,16 +1475,6 @@ void setup() {
   lcd.backlight();
   lcd.clear();
 
-  lcd.setCursor(0, 0);
-  lcd.print("SISTEM PARKIR");
-
-  lcd.setCursor(0, 1);
-  lcd.print("ESP32 AKTIF");
-
-  delay(2000);
-
-  lcd.clear();
-
   // SETUP SERVO 1
   myServo.setPeriodHertz(50);
   myServo.attach(SERVO_PIN, 500, 2400);
@@ -1053,23 +1503,32 @@ void setup() {
   Serial.println("PIR        : Palang Keluar");
   Serial.println("Servo 2    : Palang Keluar");
 
-  Serial.println("IR A,B,C   : Slot Parkir");
+  Serial.println("Output A/B/C: Slot Parkir");
   Serial.println("LCD 1602   : Tampilan Slot");
 
   Serial.println("LDR        : Deteksi Cahaya");
   Serial.println("LED GPIO26 : Lampu Jalan");
 
-  Serial.println("Traffic    : GPIO32,15,2");
-
   Serial.println("Water Level: GPIO35");
+  Serial.println("Relay Pompa: GPIO32");
   Serial.println("SW-420     : GPIO25");
 
   Serial.println("Buzzer     : GPIO27");
   Serial.println("Buzzer     : Water Level + SW-420");
 
   Serial.println("Durasi Alarm: 10 Detik");
-  Serial.println("Waktu Traffic: 10 Detik");
-  Serial.println("Waktu Palang : 10 Detik");
+  Serial.println("Waktu Palang : 3 Detik");
+
+  Serial.println("Pompa      : Jadwal dapat diatur dari dashboard");
+  Serial.printf("Jadwal     : %02d:%02d WIB\n",
+                jadwalPompaJam, jadwalPompaMenit);
+  Serial.print("Durasi     : ");
+  Serial.print(durasiSiramDetik);
+  Serial.println(" detik");
+  Serial.print("Air cukup  : >= ");
+  Serial.print(batasAirCukupCm, 1);
+  Serial.println(" cm");
+  Serial.println("Serial     : 1=nyala 0=mati w=tes j=jam");
 
   Serial.println("--------------------------------");
 
@@ -1088,16 +1547,38 @@ void setup() {
 
   cekSlotParkir();
   cekLampuJalan();
-  cekTrafficLight();
   aturLampuRGB();
 
-  waktuBacaAirTerakhir = millis();
   waktuSerialAirTerakhir = millis();
 
   Serial.println();
   Serial.println("Monitoring Water Level dimulai.");
   Serial.println("Monitoring SW-420 dimulai.");
   Serial.println("Monitoring DHT11 dimulai.");
+
+  waktuTriggerUltrasonik = micros() - INTERVAL_ULTRASONIC_US;
+  waktuSampelAirTerakhir = millis();
+  waktuKirimApiTerakhir = millis() - INTERVAL_KIRIM_API;
+  antreanTelemetri = xQueueCreate(1, sizeof(PaketTelemetri));
+  antreanPerintah = xQueueCreate(1, sizeof(PaketPerintah));
+
+  if (antreanTelemetri == nullptr || antreanPerintah == nullptr) {
+    Serial.println("Gagal membuat antrean jaringan; API tidak dijalankan.");
+    return;
+  }
+
+  BaseType_t statusTask = xTaskCreatePinnedToCore(
+    tugasJaringan,
+    "tugasJaringan",
+    8192,
+    nullptr,
+    1,
+    nullptr,
+    0
+  );
+  if (statusTask != pdPASS) {
+    Serial.println("Gagal membuat task jaringan; API tidak dijalankan.");
+  }
 }
 
 // =================================
@@ -1107,71 +1588,29 @@ void loop() {
 
   unsigned long waktuSekarang = millis();
 
+  terapkanPerintahApiLokal();
+  bacaUltrasonikNonblocking();
+
   // =================================
   // BAGIAN 1
   // ULTRASONIC DAN SERVO 1
   // PALANG MASUK
   // =================================
 
-  digitalWrite(TRIG_PIN, LOW);
-  delayMicroseconds(2);
-
-  digitalWrite(TRIG_PIN, HIGH);
-  delayMicroseconds(10);
-
-  digitalWrite(TRIG_PIN, LOW);
-
-  long durasi = pulseIn(ECHO_PIN, HIGH, 30000);
-
-  float jarak = durasi * 0.0343 / 2;
-  jarakValid = durasi > 0;
-  if (jarakValid) jarakTerakhir = jarak;
-
-  bool kendaraanMasuk =
-    (durasi > 0 && jarak <= batasJarak);
-
-  Serial.println();
-  Serial.println("--- PALANG MASUK ---");
+  bool kendaraanMasuk = jarakValid && jarakTerakhir <= batasJarak;
 
   if (kendaraanMasuk) {
-
+    bool palangBaruTerbuka = !statusPalangMasuk;
     statusPalangMasuk = true;
     waktuMasuk = waktuSekarang;
-
-    myServo.write(posisiAktif);
-
-    Serial.print("Jarak kendaraan: ");
-    Serial.print(jarak);
-    Serial.println(" cm");
-
-    Serial.println("Status: TRUE");
-    Serial.println("Palang masuk TERBUKA");
-
-  } else if (statusPalangMasuk) {
-
-    if (waktuSekarang - waktuMasuk >= waktuTunggu) {
-
-      statusPalangMasuk = false;
-
-      myServo.write(posisiAwal);
-
-      Serial.println("Status: FALSE");
-      Serial.println("10 detik selesai");
-      Serial.println("Palang masuk TERTUTUP");
-
-    } else {
-
+    if (palangBaruTerbuka) {
       myServo.write(posisiAktif);
-
-      Serial.println("Status: TRUE");
-      Serial.println("Menunggu 10 detik...");
+      Serial.println("Palang masuk TERBUKA");
     }
-
-  } else {
-
+  } else if (statusPalangMasuk &&
+             waktuSekarang - waktuMasuk >= waktuTunggu) {
+    statusPalangMasuk = false;
     myServo.write(posisiAwal);
-
-    Serial.println("Status: FALSE");
     Serial.println("Palang masuk TERTUTUP");
   }
 
@@ -1181,50 +1620,23 @@ void loop() {
   // PALANG KELUAR
   // =================================
 
-  Serial.println();
-  Serial.println("--- PALANG KELUAR ---");
-
   int statusPIR = digitalRead(PIR_PIN);
 
   bool kendaraanKeluar = (statusPIR == HIGH);
   pirTerdeteksi = kendaraanKeluar;
 
   if (kendaraanKeluar) {
-
+    bool palangBaruTerbuka = !statusPalangKeluar;
     statusPalangKeluar = true;
     waktuKeluar = waktuSekarang;
-
-    myServo2.write(posisiAktif);
-
-    Serial.println("Status: TRUE");
-    Serial.println("Gerakan terdeteksi!");
-    Serial.println("Palang keluar TERBUKA");
-
-  } else if (statusPalangKeluar) {
-
-    if (waktuSekarang - waktuKeluar >= waktuTunggu) {
-
-      statusPalangKeluar = false;
-
-      myServo2.write(posisiAwal);
-
-      Serial.println("Status: FALSE");
-      Serial.println("10 detik selesai");
-      Serial.println("Palang keluar TERTUTUP");
-
-    } else {
-
+    if (palangBaruTerbuka) {
       myServo2.write(posisiAktif);
-
-      Serial.println("Status: TRUE");
-      Serial.println("Menunggu 10 detik...");
+      Serial.println("Palang keluar TERBUKA");
     }
-
-  } else {
-
+  } else if (statusPalangKeluar &&
+             waktuSekarang - waktuKeluar >= waktuTunggu) {
+    statusPalangKeluar = false;
     myServo2.write(posisiAwal);
-
-    Serial.println("Status: FALSE");
     Serial.println("Palang keluar TERTUTUP");
   }
 
@@ -1244,17 +1656,17 @@ void loop() {
 
   // =================================
   // BAGIAN 5
-  // TRAFFIC LIGHT
-  // =================================
-
-  cekTrafficLight();
-
-  // =================================
-  // BAGIAN 6
   // WATER LEVEL
   // =================================
 
   cekWaterLevel();
+
+  // =================================
+  // BAGIAN 6
+  // POMPA PENYIRAMAN (JADWAL + WATER LEVEL)
+  // =================================
+
+  cekPenyiraman();
 
   // =================================
   // BAGIAN 7
@@ -1276,21 +1688,7 @@ void loop() {
   // =================================
 
   cekSuhuDanServo();
+  terapkanOverrideServoSuhuTertunda();
 
-  // =================================
-  // BAGIAN 10
-  // LED RGB (nilai dari statusLampuRGB)
-  // =================================
-
-  aturLampuRGB();
-
-  jagaKoneksiWiFi();
-  cekPerintahLampuDariAPI();
-  kirimDataSensorKeAPI();
-
-  // =================================
-  // JEDA PEMBACAAN
-  // =================================
-
-  delay(1000);
+  jadwalkanDataSensorKeAPI();
 }

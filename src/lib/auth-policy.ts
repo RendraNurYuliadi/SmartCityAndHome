@@ -1,5 +1,6 @@
 import type { ChatRouteAction } from "@/lib/chat-command-routing";
 import type { AuthRole } from "@/lib/auth";
+import { isPumpSettings } from "@/lib/pump-control";
 
 export function canRoleUpdateDeviceCommands(
   role: AuthRole,
@@ -10,9 +11,10 @@ export function canRoleUpdateDeviceCommands(
 
   if (role === "admin") {
     return (
-      keys[0] === "streetLightOverride" &&
-      (typeof updates.streetLightOverride === "boolean" ||
-        updates.streetLightOverride === null)
+      (keys[0] === "streetLightOverride" &&
+        (typeof updates.streetLightOverride === "boolean" ||
+          updates.streetLightOverride === null)) ||
+      (keys[0] === "pump" && isPumpSettings(updates.pump))
     );
   }
 
