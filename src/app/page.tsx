@@ -21,6 +21,7 @@ import {
   Copy,
   Droplets,
   Eye,
+  EyeOff,
   Gauge,
   Images,
   Lightbulb,
@@ -328,6 +329,7 @@ function AuthenticationScreen({
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState(initialError);
   const [loading, setLoading] = useState(false);
@@ -394,20 +396,32 @@ function AuthenticationScreen({
                 className="mt-2 w-full rounded-xl border border-white/[0.1] bg-[#0b100d] px-4 py-3 text-sm text-white outline-none focus:border-[#b7f36b]/40"
               />
             </label>
-            <label className="block text-xs text-[#b8c4bb]">
-              Password
-              <input
-                type="password"
-                required
-                minLength={8}
-                maxLength={256}
-                autoComplete="current-password"
-                placeholder="Masukkan password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="mt-2 w-full rounded-xl border border-white/[0.1] bg-[#0b100d] px-4 py-3 text-sm text-white outline-none focus:border-[#b7f36b]/40"
-              />
-            </label>
+            <div className="block text-xs text-[#b8c4bb]">
+              <label htmlFor="login-password">Password</label>
+              <div className="relative mt-2">
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={8}
+                  maxLength={256}
+                  autoComplete="current-password"
+                  placeholder="Masukkan password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className="w-full rounded-xl border border-white/[0.1] bg-[#0b100d] px-4 py-3 pr-12 text-sm text-white outline-none focus:border-[#b7f36b]/40"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#87948b] transition-colors hover:text-[#b7f36b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b7f36b]"
+                  aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                  aria-pressed={showPassword}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
             <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-[#aab5ad]">
               <input
                 type="checkbox"
