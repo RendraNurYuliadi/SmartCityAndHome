@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import {
   Activity,
@@ -34,17 +35,17 @@ import {
   MessageSquare,
   Mic,
   MicOff,
+  Moon,
   Radio,
   RefreshCw,
   Send,
   ShieldAlert,
-  Sun,
-  Moon,
   Pencil,
   Plus,
   Power,
   PowerOff,
   Search,
+  Sun,
   Trash2,
   Thermometer,
   Users,
@@ -68,6 +69,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ChatRouteAction } from "@/lib/chat-command-routing";
 import type { SensorReading } from "@/lib/mongodb";
+import { useThemePreference } from "./use-theme-preference";
 import {
   DEFAULT_PUMP_SETTINGS,
   isPumpSettings,
@@ -88,7 +90,6 @@ type Page =
   | "users";
 type Theme = "light" | "dark";
 type DashboardIconTone = "green" | "blue" | "purple" | "red" | "amber";
-const THEME_STORAGE_KEY = "noventra-theme";
 const DEVICE_ONLINE_TIMEOUT_MS = 30_000;
 type DeviceCommands = {
   rgbLedOn: boolean;
@@ -220,21 +221,25 @@ const teamMembers = [
     name: "Amelia Puji Lestari",
     image: "/images/ourTeam/Amelia Puji Lestari.jpeg",
     alt: "Foto anggota tim Amelia Puji Lestari",
+    role: "UI/UX Designer & Copywriter",
   },
   {
     name: "Herliana Tri Cahyanti",
     image: "/images/ourTeam/Herliana Tri Cahyanti.jpeg",
     alt: "Foto anggota tim Herliana Tri Cahyanti",
+    role: "Hardware Mechanic",
   },
   {
     name: "Rendra Nur Yuliadi",
     image: "/images/ourTeam/Rendra Nur Yuliadi.jpg",
     alt: "Foto anggota tim Rendra Nur Yuliadi",
+    role: "Full-stack Developer & Conversational AI Engineer",
   },
   {
     name: "Wulan Nurfitriani",
     image: "/images/ourTeam/Wulan Nurfitriani.jpeg",
     alt: "Foto anggota tim Wulan Nurfitriani",
+    role: "UI/UX Designer & Copywriter",
   },
 ];
 
@@ -458,13 +463,17 @@ function AuthenticationScreen({
             </a>
           </p>
         </section>
-        <aside className="relative hidden min-h-[360px] overflow-hidden rounded-2xl min-[480px]:block min-[640px]:min-h-[460px] lg:min-h-[560px]">
+        <aside className="relative hidden min-h-[360px] overflow-hidden rounded-2xl bg-[#0b100d] min-[480px]:block min-[640px]:min-h-[460px] lg:min-h-[560px]">
+          <div
+            className="pointer-events-none absolute inset-x-[12%] top-[15%] h-[65%] rounded-full bg-[#b7f36b]/10 blur-3xl"
+            aria-hidden="true"
+          />
           <Image
-            src={projectImages[5].image}
-            alt="Miniatur kawasan Smart City dengan jalan dan lampu lalu lintas"
+            src="/images/login-illustration.png"
+            alt="Ilustrasi form login Noventra dengan perlindungan akun dan keamanan data"
             fill
             sizes="(max-width: 640px) 40vw, (max-width: 1024px) 50vw, 55vw"
-            className="object-cover"
+            className="object-contain p-2 sm:p-4"
           />
           <div className="auth-image-overlay absolute inset-0" />
           <div className="auth-image-copy relative flex h-full min-h-[360px] flex-col justify-between p-4 min-[640px]:min-h-[460px] min-[640px]:p-7 lg:min-h-[560px]">
@@ -472,9 +481,9 @@ function AuthenticationScreen({
               <Activity size={13} className="text-[#b7f36b]" />
               SMART HOME &amp; CITY
             </span>
-            <div>
+            <div className="auth-image-copy-card max-w-sm rounded-2xl border p-3 backdrop-blur-md sm:p-4">
               <h2 className="max-w-sm text-xl font-semibold leading-tight sm:text-2xl">
-                Kota terhubung, semua terpantau.
+                Kota terhubung, <span className="text-[#b7f36b]">semua terpantau.</span>
               </h2>
               <p className="auth-image-copy-muted mt-2 max-w-sm text-xs leading-5">
                 Pantau kawasan dan perangkat Noventra dalam satu dashboard.
@@ -762,6 +771,109 @@ function ProfileDialog({
   );
 }
 
+function DashboardProfileMenuDialog({
+  user,
+  theme,
+  onClose,
+  onViewProfile,
+  onToggleTheme,
+  onLogout,
+}: {
+  user: SessionUser;
+  theme: Theme;
+  onClose: () => void;
+  onViewProfile: () => void;
+  onToggleTheme: () => void;
+  onLogout: () => void;
+}) {
+  return (
+    <div
+      className="account-dialog-backdrop fixed inset-0 z-[80] grid place-items-center px-4 py-6"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="dashboard-profile-menu relative w-full max-w-[26rem] overflow-hidden rounded-2xl border shadow-xl"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dashboard-profile-menu-title"
+      >
+        <div className="flex items-start gap-3 p-4">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#b7f36b] text-sm font-semibold text-[#17200f]">
+            {getInitials(user.name)}
+          </span>
+          <div className="min-w-0 flex-1 pt-0.5">
+            <h2 id="dashboard-profile-menu-title" className="truncate text-sm font-semibold">
+              {user.name}
+            </h2>
+            <p className="dashboard-profile-menu-muted mt-0.5 truncate text-[11px]">
+              {user.email}
+            </p>
+            <span className="dashboard-profile-menu-role mt-2 inline-flex rounded-full px-2.5 py-1 text-[9px] font-semibold">
+              {user.role === "admin" ? "Administrator" : "Public"}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="dashboard-profile-menu-close flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition"
+            aria-label="Tutup menu akun"
+            autoFocus
+          >
+            <X size={14} />
+          </button>
+        </div>
+
+        <div className="dashboard-profile-menu-divider border-t p-2">
+          <button
+            type="button"
+            onClick={onViewProfile}
+            className="dashboard-profile-menu-item flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs transition"
+          >
+            <Users size={16} />
+            <span className="flex-1">Profil Saya</span>
+            <ChevronRight size={14} />
+          </button>
+          <div className="flex items-center gap-3 rounded-xl px-3 py-3">
+            <span className="dashboard-profile-menu-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+              {theme === "dark" ? <Moon size={15} /> : <Sun size={15} />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-medium">Tampilan</span>
+              <span className="dashboard-profile-menu-muted mt-0.5 block text-[10px]">
+                Mode {theme === "dark" ? "gelap" : "terang"}
+              </span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={theme === "dark"}
+              aria-label="Ubah tema tampilan"
+              data-active={theme === "dark"}
+              onClick={onToggleTheme}
+              className={`dashboard-profile-switch flex h-5 w-10 shrink-0 items-center rounded-full p-0.5 transition ${theme === "dark" ? "justify-end" : "justify-start"}`}
+            >
+              <span className="h-4 w-4 rounded-full bg-white shadow-sm" />
+            </button>
+          </div>
+        </div>
+
+        <div className="dashboard-profile-menu-divider border-t p-2">
+          <button
+            type="button"
+            onClick={onLogout}
+            className="dashboard-profile-menu-item flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs transition"
+          >
+            <LogOut size={16} />
+            Keluar dari akun
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function ThemeToggle({
   theme,
   onToggle,
@@ -788,97 +900,41 @@ function SplashScreen() {
   return (
     <main className="grid-lines min-h-screen">
       <section
-        className="intro-screen fixed inset-0 z-[100] overflow-hidden bg-[#080d0a]"
+        className="intro-screen fixed inset-0 z-[100] grid min-h-[100svh] place-items-center overflow-hidden px-5 text-center"
         aria-label="Selamat datang"
       >
-        <div className="splash-grid pointer-events-none absolute inset-0" />
-        <div className="intro-noise pointer-events-none absolute inset-0" />
-        <div className="intro-content relative min-h-[100svh] w-full max-w-[1440px] animate-[splash-in_.7s_ease-out_both] px-4 py-3 sm:px-10 sm:py-8 lg:px-14">
-          <div className="flex items-center gap-3">
-            <span className="splash-logo flex h-12 w-12 items-center justify-center rounded-2xl bg-[#b7f36b] text-[#11180e] shadow-[0_0_38px_rgba(183,243,107,0.2)]">
-              <Activity size={25} strokeWidth={2.4} />
-            </span>
-            <div>
-              <p className="text-sm font-semibold tracking-wide">NOVEN<span className="text-[#b7f36b]">TRA</span></p>
-              <p className="mt-0.5 text-[10px] tracking-[0.2em] text-[#86948a]">SMART CITY SYSTEM</p>
-            </div>
-            <span className="ml-auto hidden items-center gap-2 rounded-full border border-[#b7f36b]/15 bg-[#b7f36b]/[0.05] px-3 py-1.5 text-[10px] text-[#c7fa8f] sm:flex">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#b7f36b]" /> LIVE MONITORING
-            </span>
-          </div>
-
-          <div className="intro-copy mt-5 max-w-xl sm:mt-12">
-            <p className="flex items-center gap-2 text-[11px] font-medium tracking-[0.22em] text-[#a5b497]">
-              <span className="h-px w-6 bg-[#b7f36b]" /> SMART HOME &amp; CITY
-            </p>
-            <h1 className="mt-3 text-[clamp(1.35rem,6vw,2.1rem)] font-semibold leading-[1] tracking-[-0.045em] text-white sm:mt-4 sm:text-[clamp(2rem,4vw,3.5rem)] sm:tracking-[-0.055em]">
-              Kota <span className="intro-outline">hidup.</span><br />Data <span className="text-[#b7f36b]">terhubung.</span>
-            </h1>
-            <p className="mt-2 max-w-md text-[10px] leading-4 text-[#9ba79e] sm:mt-4 sm:text-sm sm:leading-6">
-              Pantau sensor dan kendalikan perangkat ESP32 dalam satu dashboard.
-            </p>
-          </div>
-
-          <div className="intro-features mt-3 grid gap-1.5 sm:mt-8 sm:grid-cols-3 sm:gap-2">
-            {[
-              { label: "Monitoring realtime", icon: Radio },
-              { label: "Notifikasi sensor", icon: MessageSquare },
-              { label: "Kontrol ESP32", icon: Lightbulb },
-            ].map(({ label, icon: Icon }) => (
-              <div key={label} className="splash-feature flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.025] px-2.5 py-2 sm:gap-2.5 sm:p-3">
-                <Icon size={14} className="shrink-0 text-[#b7f36b] sm:size-4" />
-                <p className="text-[10px] font-medium leading-4 text-[#dce5de] sm:text-xs">{label}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="intro-status mt-3 flex flex-wrap items-center justify-between gap-4 sm:mt-8">
-            <span id="splash-status" role="status" aria-live="polite" className="text-[9px] text-[#7d8a81] sm:text-[11px]">
-              Menyiapkan landing page...
-            </span>
-          </div>
-          <div
-            className="intro-progress mt-2 h-1 overflow-hidden rounded-full bg-white/10 sm:mt-5"
-            role="progressbar"
-            aria-label="Menyiapkan landing page"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuetext="Intro NOVENTRA sebelum landing page"
-          >
-            <div className="h-full w-full origin-left animate-[dashboard-loading_5s_linear_forwards] rounded-full bg-[#b7f36b]" />
-          </div>
-          <div className="intro-world pointer-events-none absolute -right-[2%] bottom-[-2%] h-[76%] w-[58%] max-lg:opacity-35" aria-hidden="true">
-            <div className="world-glow absolute left-[44%] top-[43%] h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full" />
-            <div className="orbit-ring orbit-ring-1 absolute left-[44%] top-[48%] h-[21rem] w-[21rem] -translate-x-1/2 -translate-y-1/2 rounded-full" />
-            <div className="orbit-ring orbit-ring-2 absolute left-[44%] top-[48%] h-[31rem] w-[31rem] -translate-x-1/2 -translate-y-1/2 rounded-full" />
-            <div className="floating-node node-temperature absolute left-[14%] top-[25%]"><Thermometer size={18} /><span>28°C</span></div>
-            <div className="floating-node node-water absolute right-[8%] top-[20%]"><Droplets size={18} /><span>STABLE</span></div>
-            <div className="floating-node node-car absolute bottom-[22%] left-[10%]"><CarFront size={18} /><span>2 / 3</span></div>
-            <div className="floating-node node-wifi absolute bottom-[14%] right-[10%]"><Wifi size={18} /><span>ONLINE</span></div>
-            <div className="city-core absolute left-[24%] top-[30%] h-[53%] w-[52%]">
-              <div className="building building-main"><span /><span /><span /><span /><span /></div>
-              <div className="building building-side"><span /><span /><span /></div>
-              <div className="building building-small"><span /><span /></div>
-              <div className="road-road"><span className="road-line" /><div className="intro-car"><span /><span /></div></div>
-              <div className="street-light street-light-a"><i /></div>
-              <div className="street-light street-light-b"><i /></div>
-              <div className="city-pulse pulse-a" /><div className="city-pulse pulse-b" />
-            </div>
-            <div className="drone"><span className="drone-body"><Activity size={12} /></span><i className="rotor rotor-a" /><i className="rotor rotor-b" /></div>
-            <div className="data-line data-line-a"><span /></div>
-            <div className="data-line data-line-b"><span /></div>
-          </div>
+        <div className="splash-network" aria-hidden="true">
+          <span className="splash-connection splash-connection-top-left" />
+          <span className="splash-connection splash-connection-top-right" />
+          <span className="splash-connection splash-connection-bottom-left" />
+          <span className="splash-connection splash-connection-bottom-right" />
+          <span className="splash-node splash-node-top-left"><Wifi size={16} /></span>
+          <span className="splash-node splash-node-top-right"><Lightbulb size={16} /></span>
+          <span className="splash-node splash-node-bottom-left"><Thermometer size={16} /></span>
+          <span className="splash-node splash-node-bottom-right"><Droplets size={16} /></span>
         </div>
-        <style jsx>{`@keyframes splash-in { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }`}</style>
+        <div className="splash-brand relative z-10 flex flex-col items-center">
+          <span className="splash-brand-mark flex h-14 w-14 items-center justify-center rounded-2xl bg-[#b7f36b] text-[#17200f]">
+            <Activity size={26} strokeWidth={2.4} />
+          </span>
+          <p className="splash-brand-name mt-4 text-sm font-semibold tracking-[0.16em] text-white">
+            NOVENTRA
+          </p>
+          <p className="splash-brand-subtitle mt-1 text-[10px] tracking-[0.18em] text-[#87948b]">
+            SMART HOME &amp; CITY
+          </p>
+        </div>
       </section>
     </main>
   );
 }
 
 function LandingWelcomeDialog({
+  secondsRemaining,
   onClose,
   onLogin,
 }: {
+  secondsRemaining: number;
   onClose: () => void;
   onLogin: () => void;
 }) {
@@ -917,6 +973,9 @@ function LandingWelcomeDialog({
         <p id="landing-welcome-description" className="account-dialog-muted mx-auto mt-2 max-w-[300px] text-xs leading-5">
           Pantau sensor dan kendalikan perangkat smart city dalam satu dashboard.
         </p>
+        <p className="account-dialog-muted mt-3 text-[10px]" aria-live="polite">
+          Menutup otomatis dalam {secondsRemaining} detik
+        </p>
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
           <button
             type="button"
@@ -949,6 +1008,7 @@ function LandingPage({
 }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(true);
+  const [welcomeSecondsRemaining, setWelcomeSecondsRemaining] = useState(6);
   const [activeSection, setActiveSection] = useState("beranda");
   const [contactSubmitting, setContactSubmitting] = useState(false);
   const [contactMessageLength, setContactMessageLength] = useState(0);
@@ -1004,6 +1064,11 @@ function LandingPage({
     if (!welcomeOpen) return;
 
     const previousOverflow = document.body.style.overflow;
+    const closeTimer = window.setTimeout(() => setWelcomeOpen(false), 6000);
+    const countdownTimer = window.setInterval(
+      () => setWelcomeSecondsRemaining((remaining) => Math.max(0, remaining - 1)),
+      1000,
+    );
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setWelcomeOpen(false);
     };
@@ -1012,6 +1077,8 @@ function LandingPage({
     document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.body.style.overflow = previousOverflow;
+      window.clearTimeout(closeTimer);
+      window.clearInterval(countdownTimer);
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [welcomeOpen]);
@@ -1061,6 +1128,7 @@ function LandingPage({
     <main className="landing-shell min-h-screen">
       {welcomeOpen && (
         <LandingWelcomeDialog
+          secondsRemaining={welcomeSecondsRemaining}
           onClose={() => setWelcomeOpen(false)}
           onLogin={onLogin}
         />
@@ -1155,43 +1223,19 @@ function LandingPage({
             </div>
           </div>
 
-          <div className="landing-preview relative mx-auto w-full max-w-[620px] overflow-hidden rounded-[26px] border p-3 shadow-2xl">
-            <Image
-              src="/images/dashboard-scene.svg"
-              alt="Ilustrasi kota terhubung pada dashboard Noventra"
-              width={720}
-              height={260}
-              priority
-              className="h-[190px] w-full rounded-2xl object-cover sm:h-[240px]"
+          <div className="relative mx-auto flex w-full max-w-[620px] items-center justify-center">
+            <div
+              className="pointer-events-none absolute inset-x-[12%] bottom-[7%] h-[42%] rounded-full bg-[#b7f36b]/20 blur-3xl"
+              aria-hidden="true"
             />
-            <div className="landing-preview-card relative mx-2 -mt-8 rounded-2xl border p-4 shadow-xl sm:mx-5 sm:p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="landing-muted text-[9px] font-medium tracking-[0.14em]">RINGKASAN KAWASAN</p>
-                  <h2 className="mt-1 text-xs font-semibold sm:text-sm">Semua terpantau dalam satu tempat</h2>
-                </div>
-                <span className="landing-live inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-medium">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#71a849]" /> LIVE
-                </span>
-              </div>
-              <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-                {[
-                  { label: "Suhu", value: "Realtime", icon: Thermometer },
-                  { label: "Air", value: "Terpantau", icon: Droplets },
-                  { label: "Parkir", value: "3 slot", icon: CarFront },
-                ].map(({ label, value, icon: Icon }) => (
-                  <div key={label} className="landing-metric rounded-xl p-2.5 sm:p-3">
-                    <Icon size={16} className="landing-accent" />
-                    <p className="landing-muted mt-2 text-[9px]">{label}</p>
-                    <p className="mt-0.5 text-[11px] font-semibold">{value}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="landing-caption mt-3 flex items-center justify-between gap-2 px-2 pb-1 text-[9px]">
-              <span className="inline-flex items-center gap-2"><Radio size={13} /> ESP32 Smart City</span>
-              <span>Monitoring · Kontrol · Notifikasi</span>
-            </div>
+            <Image
+              src="/images/landing-smart-city.png"
+              alt="Ilustrasi kota pintar dengan gedung, sensor, lampu, parkir, dan koneksi internet"
+              width={1152}
+              height={768}
+              priority
+              className="relative h-auto w-full object-contain drop-shadow-[0_24px_40px_rgba(45,93,29,0.18)]"
+            />
           </div>
         </section>
 
@@ -1224,37 +1268,19 @@ function LandingPage({
 
         <section id="about" className="landing-section py-12 sm:py-14">
           <div className="grid items-center gap-7 lg:grid-cols-2 lg:gap-12">
-            <div className="landing-about-image overflow-hidden rounded-3xl border p-3 sm:p-4">
-              <div className="mb-4">
-                <p className="landing-kicker text-[9px] font-semibold tracking-[0.16em]">DI BALIK NOVENTRA</p>
-                <h3 className="mt-1 text-base font-semibold">Anggota Kelompok 3</h3>
-                <p className="landing-muted mt-1 text-[10px] leading-4">
-                  Tim pengembang proyek IoT Noventra · Fakultas Teknik Informasi.
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {teamMembers.map((member, index) => (
-                  <article key={member.name} className="landing-about-team-card overflow-hidden rounded-xl border">
-                    <div className="relative aspect-[4/4.3] overflow-hidden">
-                      <Image
-                        src={member.image}
-                        alt={member.alt}
-                        fill
-                        sizes="(max-width: 640px) 44vw, (max-width: 1024px) 22vw, 12vw"
-                        className="object-cover"
-                      />
-                      <div className="landing-about-team-gradient absolute inset-x-0 bottom-0 h-12" />
-                      <span className="landing-about-team-index absolute bottom-2 left-2 text-[7px] font-semibold tracking-[0.1em]">
-                        NOVENTRA · 0{index + 1}
-                      </span>
-                    </div>
-                    <div className="min-h-[58px] p-2 sm:p-2.5">
-                      <h4 className="text-[9px] font-semibold leading-4 sm:text-[10px]">{member.name}</h4>
-                      <p className="landing-about-team-meta mt-0.5 text-[8px]">Anggota Kelompok 3</p>
-                    </div>
-                  </article>
-                ))}
-              </div>
+            <div className="relative mx-auto flex w-full max-w-[560px] items-center justify-center">
+              <div
+                className="pointer-events-none absolute inset-x-[10%] bottom-[8%] h-[38%] rounded-full bg-[#b7f36b]/20 blur-3xl"
+                aria-hidden="true"
+              />
+              <Image
+                src="/images/about-smart-home.png"
+                alt="Ilustrasi rumah pintar Noventra dengan kamera keamanan dan kendaraan listrik"
+                width={928}
+                height={768}
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="relative h-auto w-full object-contain drop-shadow-[0_24px_40px_rgba(45,93,29,0.18)]"
+              />
             </div>
             <div className="lg:py-5">
               <p className="landing-kicker text-[10px] font-semibold tracking-[0.16em]">ABOUT NOVENTRA</p>
@@ -1276,6 +1302,63 @@ function LandingPage({
               </button>
             </div>
           </div>
+          <div className="mt-10 grid items-center gap-7 lg:mt-14 lg:grid-cols-2 lg:gap-12">
+            <div className="relative mx-auto flex w-full max-w-[560px] items-center justify-center lg:order-2">
+              <div
+                className="pointer-events-none absolute inset-x-[10%] bottom-[8%] h-[38%] rounded-full bg-[#b7f36b]/20 blur-3xl"
+                aria-hidden="true"
+              />
+              <Image
+                src="/images/about-smart-city.png"
+                alt="Ilustrasi rumah pintar dan kota terhubung dengan perangkat IoT"
+                width={1152}
+                height={768}
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="relative h-auto w-full object-contain drop-shadow-[0_24px_40px_rgba(45,93,29,0.18)]"
+              />
+            </div>
+            <div className="lg:order-1 lg:py-5">
+              <p className="landing-kicker text-[10px] font-semibold tracking-[0.16em]">EKOSISTEM TERHUBUNG</p>
+              <h3 className="mt-3 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">
+                Smart Home dan Smart City dalam satu ekosistem.
+              </h3>
+              <p className="landing-muted mt-4 text-sm leading-6">
+                Perangkat rumah, sensor, dan fasilitas kota terhubung melalui sistem berbasis ESP32. Pemantauan dan kontrol terpusat membantu pengguna memahami kondisi dengan lebih mudah.
+              </p>
+            </div>
+          </div>
+          <div className="landing-about-image mt-10 overflow-hidden rounded-3xl border p-4 sm:mt-12 sm:p-5">
+            <div className="mb-4">
+              <p className="landing-kicker text-[9px] font-semibold tracking-[0.16em]">DI BALIK NOVENTRA</p>
+              <h3 className="mt-1 text-base font-semibold">Anggota Kelompok 3</h3>
+              <p className="landing-muted mt-1 text-[10px] leading-4">
+                Tim pengembang proyek IoT Noventra · Fakultas Teknik Informasi.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {teamMembers.map((member, index) => (
+                <article key={member.name} className="landing-about-team-card overflow-hidden rounded-xl border">
+                  <div className="relative aspect-[4/4.3] overflow-hidden">
+                    <Image
+                      src={member.image}
+                      alt={member.alt}
+                      fill
+                      sizes="(max-width: 640px) 44vw, (max-width: 1024px) 22vw, 12vw"
+                      className="object-cover"
+                    />
+                    <div className="landing-about-team-gradient absolute inset-x-0 bottom-0 h-12" />
+                    <span className="landing-about-team-index absolute bottom-2 left-2 text-[7px] font-semibold tracking-[0.1em]">
+                      NOVENTRA · 0{index + 1}
+                    </span>
+                  </div>
+                  <div className="min-h-[74px] p-2 sm:p-2.5">
+                    <h4 className="text-[9px] font-semibold leading-4 sm:text-[10px]">{member.name}</h4>
+                    <p className="landing-about-team-meta mt-0.5 text-[8px] leading-3">{member.role}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
         </section>
 
         <section id="services" className="landing-services landing-section py-12 sm:py-14">
@@ -1283,8 +1366,8 @@ function LandingPage({
             <div>
               <p className="landing-kicker text-[10px] font-semibold tracking-[0.16em]">SERVICES</p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Layanan untuk kota terhubung.</h2>
+              <span className="landing-service-label mt-4 inline-flex rounded-full px-3 py-1.5 text-[10px] font-medium">MONITOR · ANALYZE · CONTROL</span>
             </div>
-            <span className="landing-service-label rounded-full px-3 py-1.5 text-[10px] font-medium">MONITOR · ANALYZE · CONTROL</span>
           </div>
           <div className="grid gap-3 lg:grid-cols-3">
             {[
@@ -1313,19 +1396,35 @@ function LandingPage({
             </div>
             <p className="landing-muted max-w-xl text-xs leading-5">Dari ringkasan sensor hingga bantuan AI, fitur Noventra dibuat agar informasi lebih mudah dipahami.</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { title: "Dashboard live", body: "Ringkasan dan tren pembacaan sensor.", icon: Activity },
-              { title: "AI sensor", body: "Tanyakan kondisi perangkat dengan bahasa natural.", icon: MessageCircle },
-              { title: "Akses berbasis role", body: "Hak kontrol menyesuaikan jenis akun.", icon: ShieldAlert },
-              { title: "Galeri proyek", body: "Lihat dokumentasi prototipe Smart City.", icon: Images },
-            ].map(({ title, body, icon: Icon }) => (
-              <article key={title} className="landing-feature-card rounded-2xl border p-4 sm:p-5">
-                <span className="landing-icon flex h-9 w-9 items-center justify-center rounded-xl"><Icon size={18} /></span>
-                <h3 className="mt-3 text-sm font-semibold">{title}</h3>
-                <p className="landing-muted mt-1 text-xs leading-5">{body}</p>
-              </article>
-            ))}
+          <div className="grid items-center gap-5 lg:grid-cols-[.95fr_1.05fr] lg:gap-8">
+            <div className="relative mx-auto flex w-full max-w-[560px] items-center justify-center">
+              <div
+                className="pointer-events-none absolute inset-x-[10%] bottom-[8%] h-[38%] rounded-full bg-[#b7f36b]/20 blur-3xl"
+                aria-hidden="true"
+              />
+              <Image
+                src="/images/features-smart-home.png"
+                alt="Ilustrasi fitur rumah pintar dengan kontrol perangkat, sensor, dan koneksi kota"
+                width={1152}
+                height={768}
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="relative h-auto w-full object-contain drop-shadow-[0_24px_40px_rgba(45,93,29,0.18)]"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                { title: "Dashboard live", body: "Ringkasan dan tren pembacaan sensor.", icon: Activity },
+                { title: "AI sensor", body: "Tanyakan kondisi perangkat dengan bahasa natural.", icon: MessageCircle },
+                { title: "Akses berbasis role", body: "Hak kontrol menyesuaikan jenis akun.", icon: ShieldAlert },
+                { title: "Galeri proyek", body: "Lihat dokumentasi prototipe Smart City.", icon: Images },
+              ].map(({ title, body, icon: Icon }) => (
+                <article key={title} className="landing-feature-card rounded-2xl border p-4 sm:p-5">
+                  <span className="landing-icon flex h-9 w-9 items-center justify-center rounded-xl"><Icon size={18} /></span>
+                  <h3 className="mt-3 text-sm font-semibold">{title}</h3>
+                  <p className="landing-muted mt-1 text-xs leading-5">{body}</p>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -1337,10 +1436,10 @@ function LandingPage({
               <p className="landing-muted mt-2 text-xs">
                 Sembilan foto maket: jalur, persimpangan, lampu, parkir, dan detail kawasan.
               </p>
+              <span className="landing-tag mt-4 inline-flex rounded-full px-3 py-1.5 text-[10px] font-medium">
+                {projectImages.length} foto dokumentasi
+              </span>
             </div>
-            <span className="landing-tag rounded-full px-3 py-1.5 text-[10px] font-medium">
-              {projectImages.length} foto dokumentasi
-            </span>
           </div>
           <div className="grid gap-4 sm:grid-cols-6 sm:auto-rows-[140px] sm:grid-flow-dense lg:grid-cols-12">
             {projectImages.map((item, index) => (
@@ -1377,10 +1476,10 @@ function LandingPage({
               Temukan jawaban singkat tentang dashboard, sensor, dan akses Noventra.
             </p>
           </div>
-          <div className="landing-faq-visual relative aspect-square w-full overflow-hidden rounded-3xl border">
+          <div className="landing-faq-visual relative aspect-video w-full overflow-hidden rounded-3xl border">
             <Image
-              src={projectImages[5].image}
-              alt={projectImages[5].alt}
+              src="/images/faq-assistant.png"
+              alt="Ilustrasi FAQ Noventra dengan pertanyaan umum dan daftar jawaban"
               fill
               sizes="(max-width: 1024px) 100vw, 40vw"
               className="object-cover"
@@ -1424,11 +1523,13 @@ function LandingPage({
 
         <section id="contact" className="landing-section py-12 sm:py-14">
           <div className="mb-6">
-            <p className="landing-kicker text-[10px] font-semibold tracking-[0.16em]">CONTACT</p>
-            <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">Kirim pertanyaan atau masukan.</h2>
-            <p className="landing-muted mt-2 max-w-xl text-xs leading-5">
-              Sampaikan pertanyaan tentang dashboard atau kendala yang Anda temui. Pesan akan masuk ke inbox admin Noventra.
-            </p>
+            <div>
+              <p className="landing-kicker text-[10px] font-semibold tracking-[0.16em]">CONTACT</p>
+              <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">Kirim pertanyaan atau masukan.</h2>
+              <p className="landing-muted mt-2 max-w-xl text-xs leading-5">
+                Sampaikan pertanyaan tentang dashboard atau kendala yang Anda temui. Pesan akan masuk ke inbox admin Noventra.
+              </p>
+            </div>
           </div>
           <div className="grid gap-4 lg:grid-cols-[0.78fr_1.22fr]">
             <aside className="landing-contact-info flex flex-col rounded-3xl border p-6 sm:p-8">
@@ -1439,6 +1540,14 @@ function LandingPage({
               <p className="landing-muted mt-2 text-xs leading-5">
                 Untuk permintaan akses dashboard atau informasi proyek, hubungi admin melalui kanal berikut.
               </p>
+              <Image
+                src="/images/contact-support.png"
+                alt="Ilustrasi petugas layanan pelanggan Noventra siap membantu"
+                width={1152}
+                height={768}
+                sizes="(max-width: 1024px) 80vw, 30vw"
+                className="my-3 h-auto w-full max-w-[300px] self-center object-contain drop-shadow-[0_18px_28px_rgba(45,93,29,0.16)]"
+              />
               <div className="mt-7 space-y-4">
                 <div className="flex items-start gap-3">
                   <span className="landing-contact-info-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
@@ -1741,7 +1850,7 @@ function GalleryContent() {
               </div>
               <div className="p-4">
                 <h3 className="text-sm font-semibold text-[#e8f0ea]">{member.name}</h3>
-                <p className="mt-1 text-[10px] text-[#89968e]">Anggota Kelompok 3</p>
+                <p className="mt-1 text-[10px] leading-4 text-[#89968e]">{member.role}</p>
               </div>
             </article>
           ))}
@@ -2868,10 +2977,8 @@ function StatusPill({ active, onText, offText }: { active: boolean; onText: stri
 }
 
 export default function Home() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (typeof window === "undefined") return "light";
-    return window.localStorage.getItem(THEME_STORAGE_KEY) === "dark" ? "dark" : "light";
-  });
+  const router = useRouter();
+  const { theme, toggleTheme } = useThemePreference();
   const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState("");
@@ -2913,14 +3020,8 @@ export default function Home() {
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
   const [logoutError, setLogoutError] = useState("");
-  const profileMenuRef = useRef<HTMLDivElement>(null);
   const dashboardLoadingTimerRef = useRef<number | null>(null);
   const enteringDashboard = true;
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-  }, [theme]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -2948,20 +3049,15 @@ export default function Home() {
   useEffect(() => {
     if (!profileMenuOpen) return;
 
-    const closeOnPointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (target instanceof Node && !profileMenuRef.current?.contains(target)) {
-        setProfileMenuOpen(false);
-      }
-    };
+    const previousOverflow = document.body.style.overflow;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setProfileMenuOpen(false);
     };
 
-    document.addEventListener("pointerdown", closeOnPointerDown);
+    document.body.style.overflow = "hidden";
     document.addEventListener("keydown", closeOnEscape);
     return () => {
-      document.removeEventListener("pointerdown", closeOnPointerDown);
+      document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [profileMenuOpen]);
@@ -3464,8 +3560,8 @@ export default function Home() {
       return (
         <LandingPage
           theme={theme}
-          onToggleTheme={() => setTheme((current) => current === "light" ? "dark" : "light")}
-          onLogin={() => setShowLanding(false)}
+          onToggleTheme={toggleTheme}
+          onLogin={() => router.push("/login")}
         />
       );
     }
@@ -3475,7 +3571,7 @@ export default function Home() {
         initialError={authError}
         theme={theme}
         onBack={() => setShowLanding(true)}
-        onToggleTheme={() => setTheme((current) => current === "light" ? "dark" : "light")}
+        onToggleTheme={toggleTheme}
         onAuthenticated={(user) => {
           setCurrentUser(user);
           setDashboardLoading(true);
@@ -3613,6 +3709,23 @@ export default function Home() {
           user={welcomeUser}
           secondsRemaining={welcomeCountdown}
           onClose={() => setWelcomeUser(null)}
+        />
+      )}
+      {profileMenuOpen && currentUser && (
+        <DashboardProfileMenuDialog
+          user={currentUser}
+          theme={theme}
+          onClose={() => setProfileMenuOpen(false)}
+          onViewProfile={() => {
+            setProfileMenuOpen(false);
+            setProfileDialogOpen(true);
+          }}
+          onToggleTheme={toggleTheme}
+          onLogout={() => {
+            setProfileMenuOpen(false);
+            setLogoutError("");
+            setLogoutDialogOpen(true);
+          }}
         />
       )}
       {profileDialogOpen && currentUser && (
@@ -3814,114 +3927,28 @@ export default function Home() {
                   </span>
                 )}
               </button>
-              <div className="relative" ref={profileMenuRef}>
-                <button
-                  type="button"
-                  onClick={() => setProfileMenuOpen((open) => !open)}
-                  className="dashboard-profile-trigger flex h-10 w-10 shrink-0 items-center gap-2 rounded-xl border px-1.5 transition sm:w-[188px] sm:pr-2.5"
-                  aria-label={`Buka menu akun ${currentUser.name}`}
-                  aria-haspopup="menu"
-                  aria-expanded={profileMenuOpen}
-                  title={currentUser.name}
-                >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#b7f36b] text-xs font-semibold text-[#17200f]">
-                    {getInitials(currentUser.name)}
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((open) => !open)}
+                className="dashboard-profile-trigger flex h-10 w-10 shrink-0 items-center gap-2 rounded-xl border px-1.5 transition sm:w-[188px] sm:pr-2.5"
+                aria-label={`Buka menu akun ${currentUser.name}`}
+                aria-haspopup="dialog"
+                aria-expanded={profileMenuOpen}
+                title={currentUser.name}
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#b7f36b] text-xs font-semibold text-[#17200f]">
+                  {getInitials(currentUser.name)}
+                </span>
+                <span className="hidden min-w-0 flex-1 text-left sm:block">
+                  <span className="block w-full truncate text-xs font-semibold">
+                    {currentUser.name}
                   </span>
-                  <span className="hidden min-w-0 flex-1 text-left sm:block">
-                    <span className="block w-full truncate text-xs font-semibold">
-                      {currentUser.name}
-                    </span>
-                    <span className="mt-0.5 block text-[10px]">
-                      {currentUser.role === "admin" ? "Administrator" : "Public"}
-                    </span>
+                  <span className="mt-0.5 block text-[10px]">
+                    {currentUser.role === "admin" ? "Administrator" : "Public"}
                   </span>
-                  <ChevronDown size={14} className={`hidden shrink-0 transition-transform sm:block ${profileMenuOpen ? "rotate-180" : ""}`} />
-                </button>
-                {profileMenuOpen && (
-                  <div
-                    className="dashboard-profile-menu absolute right-0 top-full z-[60] mt-3 w-[26rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border shadow-xl"
-                    role="menu"
-                    aria-label="Menu akun"
-                  >
-                    <div className="flex items-start gap-3 p-4">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#b7f36b] text-sm font-semibold text-[#17200f]">
-                        {getInitials(currentUser.name)}
-                      </span>
-                      <div className="min-w-0 flex-1 pt-0.5">
-                        <p className="truncate text-sm font-semibold">{currentUser.name}</p>
-                        <p className="dashboard-profile-menu-muted mt-0.5 truncate text-[11px]">
-                          {currentUser.email}
-                        </p>
-                        <span className="dashboard-profile-menu-role mt-2 inline-flex rounded-full px-2.5 py-1 text-[9px] font-semibold">
-                          {currentUser.role === "admin" ? "Administrator" : "Public"}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setProfileMenuOpen(false)}
-                        className="dashboard-profile-menu-close flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition"
-                        aria-label="Tutup menu akun"
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-
-                    <div className="dashboard-profile-menu-divider border-t p-2">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setProfileMenuOpen(false);
-                          setProfileDialogOpen(true);
-                        }}
-                        className="dashboard-profile-menu-item flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs transition"
-                      >
-                        <Users size={16} />
-                        <span className="flex-1">Profil Saya</span>
-                        <ChevronRight size={14} />
-                      </button>
-                      <div className="flex items-center gap-3 rounded-xl px-3 py-3">
-                        <span className="dashboard-profile-menu-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
-                          {theme === "dark" ? <Moon size={15} /> : <Sun size={15} />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-medium">Tampilan</span>
-                          <span className="dashboard-profile-menu-muted mt-0.5 block text-[10px]">
-                            Mode {theme === "dark" ? "gelap" : "terang"}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={theme === "dark"}
-                          aria-label="Ubah tema tampilan"
-                          data-active={theme === "dark"}
-                          onClick={() => setTheme((current) => current === "light" ? "dark" : "light")}
-                          className={`dashboard-profile-switch flex h-5 w-10 shrink-0 items-center rounded-full p-0.5 transition ${theme === "dark" ? "justify-end" : "justify-start"}`}
-                        >
-                          <span className="h-4 w-4 rounded-full bg-white shadow-sm" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="dashboard-profile-menu-divider border-t p-2">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setProfileMenuOpen(false);
-                          setLogoutError("");
-                          setLogoutDialogOpen(true);
-                        }}
-                        className="dashboard-profile-menu-item flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs transition"
-                      >
-                        <LogOut size={16} />
-                        Keluar dari akun
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
+                </span>
+                <ChevronDown size={14} className={`hidden shrink-0 transition-transform sm:block ${profileMenuOpen ? "rotate-180" : ""}`} />
+              </button>
             </div>
           </header>
 

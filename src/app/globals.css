@@ -710,6 +710,138 @@ html[data-theme="dark"] .landing-contact-feedback.error {
     linear-gradient(115deg, #080d0a 0%, #0a110d 58%, #11170f 100%);
 }
 
+.splash-network {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(30rem, calc(100vw - 2rem));
+  height: min(18rem, 52vh);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.splash-connection {
+  position: absolute;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(183, 243, 107, 0.35), rgba(183, 243, 107, 0.8));
+  transform-origin: left center;
+  animation: splash-connection-in 800ms ease-out both;
+}
+
+.splash-connection-top-left {
+  top: 31%;
+  left: 16%;
+  width: 35%;
+  transform: rotate(32deg);
+  animation-delay: 250ms;
+}
+
+.splash-connection-top-right {
+  top: 49%;
+  left: 49%;
+  width: 35%;
+  transform: rotate(-32deg);
+  animation-delay: 400ms;
+}
+
+.splash-connection-bottom-left {
+  top: 69%;
+  left: 16%;
+  width: 35%;
+  transform: rotate(-32deg);
+  animation-delay: 550ms;
+}
+
+.splash-connection-bottom-right {
+  top: 49%;
+  left: 49%;
+  width: 35%;
+  transform: rotate(32deg);
+  animation-delay: 700ms;
+}
+
+.splash-node {
+  position: absolute;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 1px solid rgba(183, 243, 107, 0.28);
+  border-radius: 0.85rem;
+  background: rgba(183, 243, 107, 0.08);
+  color: #b7f36b;
+  animation: splash-node-in 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both, splash-node-glow 2.8s ease-in-out 1.2s infinite;
+}
+
+.splash-node-top-left {
+  top: 12%;
+  left: 8%;
+  animation-delay: 250ms, 1.2s;
+}
+
+.splash-node-top-right {
+  top: 12%;
+  right: 8%;
+  animation-delay: 400ms, 1.2s;
+}
+
+.splash-node-bottom-left {
+  bottom: 12%;
+  left: 8%;
+  animation-delay: 550ms, 1.2s;
+}
+
+.splash-node-bottom-right {
+  right: 8%;
+  bottom: 12%;
+  animation-delay: 700ms, 1.2s;
+}
+
+.splash-brand {
+  perspective: 900px;
+}
+
+.splash-brand-mark {
+  box-shadow: 0 0 32px rgba(183, 243, 107, 0.2);
+  animation: splash-brand-arrive 1s cubic-bezier(0.18, 0.75, 0.25, 1) both;
+}
+
+.splash-brand-name {
+  animation: splash-brand-arrive 900ms cubic-bezier(0.18, 0.75, 0.25, 1) 120ms both;
+}
+
+.splash-brand-subtitle {
+  animation: splash-brand-arrive 900ms cubic-bezier(0.18, 0.75, 0.25, 1) 240ms both;
+}
+
+@keyframes splash-brand-arrive {
+  from {
+    opacity: 0;
+    filter: blur(7px);
+    transform: translate3d(0, 12px, -360px) scale(0.68);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes splash-connection-in {
+  from { opacity: 0; scale: 0 1; }
+  to { opacity: 0.75; scale: 1 1; }
+}
+
+@keyframes splash-node-in {
+  from { opacity: 0; transform: scale(0.55); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes splash-node-glow {
+  0%, 100% { box-shadow: 0 0 0 rgba(183, 243, 107, 0); }
+  50% { box-shadow: 0 0 18px rgba(183, 243, 107, 0.2); }
+}
+
 .intro-noise {
   opacity: 0.12;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E");
@@ -2155,15 +2287,33 @@ html[data-theme="light"] .dashboard-contact-secondary:hover {
 }
 
 .auth-image-overlay {
-  background: linear-gradient(180deg, rgba(9, 14, 12, 0.18), rgba(9, 14, 12, 0.08) 42%, rgba(9, 14, 12, 0.88));
+  background: linear-gradient(180deg, rgba(9, 14, 12, 0.02) 20%, rgba(9, 14, 12, 0.02) 58%, rgba(9, 14, 12, 0.28));
 }
 
 .auth-image-copy {
   color: #eef4ef;
 }
 
+.auth-image-copy-card {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(9, 14, 12, 0.82);
+  color: #f2f7f3;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+}
+
 .auth-image-copy-muted {
   color: rgba(238, 244, 239, 0.78);
+}
+
+html[data-theme="light"] .auth-image-copy-card {
+  border-color: rgba(93, 143, 55, 0.22);
+  background: rgba(255, 255, 255, 0.96);
+  color: #1b2820;
+  box-shadow: 0 16px 40px rgba(43, 66, 47, 0.12);
+}
+
+html[data-theme="light"] .auth-image-copy-muted {
+  color: #526357;
 }
 
 .landing-nav {
@@ -2343,7 +2493,7 @@ html[data-theme="light"] .dashboard-contact-secondary:hover {
 }
 
 .landing-faq-overlay {
-  background: linear-gradient(180deg, rgba(8, 18, 11, 0.06) 15%, rgba(8, 18, 11, 0.84) 100%);
+  background: linear-gradient(180deg, rgba(8, 18, 11, 0.02) 20%, rgba(8, 18, 11, 0.28) 100%);
 }
 
 .landing-faq-badge {
@@ -2400,6 +2550,16 @@ html[data-theme="light"] .intro-screen {
   background:
     radial-gradient(circle at 72% 48%, rgba(153, 198, 104, 0.16), transparent 22rem),
     linear-gradient(115deg, #f7faf4 0%, #eef5e8 58%, #f5f7ed 100%);
+}
+
+html[data-theme="light"] .splash-node {
+  border-color: rgba(82, 120, 46, 0.24);
+  background: rgba(255, 255, 255, 0.8);
+  color: #5d8f37;
+}
+
+html[data-theme="light"] .splash-connection {
+  background: linear-gradient(90deg, transparent, rgba(93, 143, 55, 0.36), rgba(93, 143, 55, 0.8));
 }
 
 html[data-theme="light"] .intro-outline {
