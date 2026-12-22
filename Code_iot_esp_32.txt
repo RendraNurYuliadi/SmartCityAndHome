@@ -1488,7 +1488,7 @@ void setup() {
   Serial.print("Air cukup  : >= ");
   Serial.print(batasAirCukupCm, 1);
   Serial.println(" cm");
-  Serial.println("Serial     : 1=nyala 0=mati w=tes j=jam");
+  Serial.println("Serial     : j=cek jam dan konfigurasi pompa");
 
   Serial.println("--------------------------------");
 
