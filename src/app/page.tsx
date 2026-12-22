@@ -2525,9 +2525,6 @@ function PumpControl({
 
   const buildScheduleSettings = (): PumpSettings | null => {
     const nextSettings = {
-      ...settings,
-      mode: "schedule" as const,
-      manualOn: false,
       scheduleEnabled: draft.scheduleEnabled,
       scheduleTime: draft.scheduleTime,
       durationSeconds: Number(draft.durationSeconds),
@@ -2549,13 +2546,9 @@ function PumpControl({
         ? "Penyiraman terjadwal selesai"
         : wateringStatus === "skipped_low_water"
           ? "Jadwal dilewati · air belum cukup"
-          : settings.mode === "manual"
-            ? settings.manualOn
-              ? "Pompa menyala secara manual"
-              : "Pompa mati secara manual"
-            : settings.scheduleEnabled
-              ? `Menunggu jadwal ${settings.scheduleTime} WIB`
-              : "Jadwal otomatis dinonaktifkan";
+          : settings.scheduleEnabled
+            ? `Menunggu jadwal ${settings.scheduleTime} WIB`
+            : "Jadwal otomatis dinonaktifkan";
 
   return (
     <article className="rounded-2xl border border-white/[0.08] bg-[#101714]/90 p-5 sm:p-6">
@@ -2586,11 +2579,7 @@ function PumpControl({
             </p>
           </div>
           <span className="text-[10px] font-medium uppercase tracking-wide text-[#aab5ad]">
-            {settings.mode === "manual"
-              ? "Mode manual"
-              : settings.scheduleEnabled
-                ? "Mode jadwal"
-                : "Jadwal nonaktif"}
+            {settings.scheduleEnabled ? "Mode jadwal" : "Jadwal nonaktif"}
           </span>
         </div>
       </div>
@@ -2677,31 +2666,6 @@ function PumpControl({
           {draft.scheduleEnabled ? "Simpan & aktifkan jadwal" : "Simpan & nonaktifkan jadwal"}
         </button>
       </form>
-
-      <div className="mt-5 border-t border-white/[0.07] pt-4">
-        <p className="mb-3 text-xs font-medium text-[#c3cdc6]">Kontrol manual</p>
-        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => onSave({ ...settings, mode: "manual", manualOn: true })}
-            className="flex items-center justify-center gap-2 rounded-xl bg-[#b7f36b] px-3 py-2.5 text-xs font-semibold text-[#17200f] transition hover:bg-[#c7fa8a] disabled:cursor-wait disabled:opacity-60"
-          >
-            <Power size={14} /> Nyalakan terus
-          </button>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => onSave({ ...settings, mode: "manual", manualOn: false })}
-            className="flex items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.03] px-3 py-2.5 text-xs font-semibold text-[#d7e0d9] transition hover:bg-white/[0.07] disabled:cursor-wait disabled:opacity-60"
-          >
-            <PowerOff size={14} /> Matikan
-          </button>
-        </div>
-        <p className="mt-2 text-[10px] leading-5 text-[#7f8c83]">
-          Mode manual melewati ambang sensor dan tidak memakai timer. Pompa terus menyala sampai tombol Matikan ditekan.
-        </p>
-      </div>
     </article>
   );
 }

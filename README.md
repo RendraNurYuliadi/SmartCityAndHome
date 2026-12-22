@@ -39,7 +39,7 @@ Kartu kendali mengikuti role:
 
 - **Lampu RGB** hanya ditampilkan untuk public; tombol dapat menyalakan atau mematikan LED GPIO19.
 - **Lampu jalan** hanya ditampilkan untuk admin; pilih **Otomatis** untuk mengikuti LDR, **Web ON** untuk menyalakan, atau **Web OFF** untuk mematikan.
-- **Pompa air** hanya ditampilkan untuk admin. Mode jadwal mengatur satu waktu harian WIB, durasi 1–3600 detik, ambang ketinggian air 0–5 cm, serta status aktif jadwal. Pompa otomatis hanya menyala saat tinggi air mencapai atau melebihi ambang. Mode manual menyalakan pompa tanpa timer sampai tombol **Matikan** ditekan; mode manual melewati pemeriksaan ambang air.
+- **Pompa air** hanya ditampilkan untuk admin. Pengaturan pompa hanya menyediakan satu waktu harian WIB, durasi 1–3600 detik, ambang ketinggian air 0–5 cm, serta status aktif jadwal. Pompa otomatis hanya menyala pada waktu yang ditentukan jika tinggi air mencapai atau melebihi ambang, lalu mati setelah durasi selesai.
 - **Servo suhu** hanya ditampilkan untuk public; kontrol manual dapat mengikuti mode otomatis DHT11, membuka, atau menutup servo GPIO23.
 
 Pada lampu jalan dan servo suhu, pilihan **Web ON/OFF** adalah override. Pilih **Otomatis** lagi untuk menyerahkan kendali ke sensor. Servo suhu hanya dapat dikontrol manual dari menu public dan tidak dapat dipicu lewat chatbot. Perubahan web diteruskan ke ESP32 melalui API; hasil fisiknya bergantung pada ESP32 dan koneksinya.
@@ -121,7 +121,7 @@ Tidak semua data yang dikirim firmware memiliki widget tersendiri. Jarak ultraso
 }
 ```
 
-`device_commands` menyimpan status LED RGB, override opsional `streetLightOverride` dan `temperatureServoOverride`, serta konfigurasi pompa. Contoh field `pump`: `{"mode":"schedule","manualOn":false,"scheduleEnabled":true,"scheduleTime":"15:55","durationSeconds":10,"minWaterLevelCm":1}`. Mode `manual` dan `manualOn:true` membuat pompa menyala terus sampai perintah manual OFF diterima. Nilai override lampu jalan `true`/`false` memilih kontrol web; `null` mengembalikan perangkat ke mode otomatis sensor.
+`device_commands` menyimpan status LED RGB, override opsional `streetLightOverride` dan `temperatureServoOverride`, serta konfigurasi pompa. Contoh field `pump`: `{"scheduleEnabled":true,"scheduleTime":"15:55","durationSeconds":10,"minWaterLevelCm":1}`. Pompa hanya dapat berjalan otomatis sesuai jadwal dan ambang air. Nilai override lampu jalan `true`/`false` memilih kontrol web; `null` mengembalikan perangkat ke mode otomatis sensor.
 
 Pada dashboard, label Slot A dan Slot B ditukar: `parking.slotAOccupied` (IR A/GPIO36) ditampilkan sebagai Slot B, sedangkan `parking.slotBOccupied` (IR B/GPIO39) ditampilkan sebagai Slot A. Data mentah API dan jumlah total slot tidak berubah.
 
@@ -183,7 +183,7 @@ API dashboard memerlukan sesi login dengan cookie `HttpOnly`, `SameSite=Lax`, da
    - `AUTH_SESSION_SECRET`: rahasia acak minimal 32 karakter; buat dengan `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Gunakan nilai berbeda untuk lokal dan Vercel, jangan commit atau bagikan.
    - `NVIDIA_NIM_API_KEY_1` sampai `NVIDIA_NIM_API_KEY_5`: API key NVIDIA NIM (server-side; isi key yang dimiliki, tanpa prefix `NEXT_PUBLIC_`).
    - `NVIDIA_NIM_MODEL`: ID model NVIDIA NIM dari daftar Free Endpoint yang diizinkan; default `nvidia/nemotron-3.5-lightning-30b-a3b`.
-4. Pastikan akses jaringan/IP Vercel ke MongoDB diizinkan. Untuk database lama, jalankan `npm run db:migrate-readings` sekali dengan `MONGODB_URI` produksi dan akun yang memiliki izin `collMod`, sebelum mengaktifkan API versi baru. Setelah migrasi, deploy; akun runtime aplikasi tidak memerlukan izin tersebut.
+4. Pastikan akses jaringan/IP Vercel ke MongoDB diizinkan. Untuk database lama, jalankan `npm run db:migrate-readings` jika validator readings masih lama dan `npm run db:migrate-pump` untuk skema perintah pompa baru, dengan `MONGODB_URI` produksi dan akun yang memiliki izin `collMod`, sebelum mengaktifkan API versi baru. Setelah migrasi, deploy; akun runtime aplikasi tidak memerlukan izin tersebut.
 5. Pastikan `API_READINGS_URL` dan `API_COMMANDS_URL` pada firmware menunjuk ke domain deployment HTTPS, lalu set `API_USE_HTTPS` ke `1`. Firmware saat ini dikonfigurasi ke `https://smarcityandhome.vercel.app`.
 6. Untuk membuat admin pertama, jalankan `npm.cmd run auth:create-admin` pada terminal interaktif Windows dengan `MONGODB_URI` yang mengarah ke database deployment serta `AUTH_SESSION_SECRET` lokal yang sudah diatur. Password dimasukkan tanpa ditampilkan; perintah ini juga dapat mempromosikan akun public yang sudah terdaftar.
 
@@ -199,7 +199,7 @@ Kode firmware terbaru yang mencakup kontrol pompa ada di `Code_iot_esp_32.txt`. 
 
 Untuk mengganti Wi-Fi, edit nilai `WIFI_SSID` dan `WIFI_PASSWORD` di file sketch. Jangan publikasikan sketch yang berisi kredensial Wi-Fi.
 
-Firmware mempertahankan sensor yang sudah ada pada sketch awal (ultrasonik, PIR, IR parkir, LDR, water-level, SW-420, DHT11, servo, buzzer, dan LCD) serta mengirim nilainya ke API. GPIO32 yang sebelumnya dipakai lampu lalu lintas kini digunakan sebagai relay pompa, sehingga telemetry `trafficLight` bersifat opsional. Servo palang kembali ke posisi awal 3 detik setelah pemicu sensor berhenti; servo suhu dan lampu jalan memiliki mode otomatis serta override web. Kontrol pompa memakai jadwal WIB dan pemeriksaan ambang air, atau mode manual tanpa timer.
+Firmware mempertahankan sensor yang sudah ada pada sketch awal (ultrasonik, PIR, IR parkir, LDR, water-level, SW-420, DHT11, servo, buzzer, dan LCD) serta mengirim nilainya ke API. GPIO32 yang sebelumnya dipakai lampu lalu lintas kini digunakan sebagai relay pompa, sehingga telemetry `trafficLight` bersifat opsional. Servo palang kembali ke posisi awal 3 detik setelah pemicu sensor berhenti; servo suhu dan lampu jalan memiliki mode otomatis serta override web. Kontrol pompa hanya memakai jadwal WIB, pemeriksaan ambang air, dan durasi nyala yang dikonfigurasi melalui dashboard.
 
 ESP32 klasik hanya mendukung Wi-Fi 2,4 GHz. Jika jaringan yang dipilih hanya berjalan pada 5 GHz, aktifkan/pilih SSID 2,4 GHz dari router atau hotspot; jaringan 2,4 GHz dan 5 GHz boleh memakai nama berbeda.
 

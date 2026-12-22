@@ -5,6 +5,7 @@ import {
   isPumpSettings,
   MAX_PUMP_DURATION_SECONDS,
   MAX_WATER_LEVEL_CM,
+  normalizePumpSettings,
 } from "./pump-control";
 
 describe("pump settings validation", () => {
@@ -13,8 +14,6 @@ describe("pump settings validation", () => {
     assert.equal(
       isPumpSettings({
         ...DEFAULT_PUMP_SETTINGS,
-        mode: "manual",
-        manualOn: true,
         durationSeconds: MAX_PUMP_DURATION_SECONDS,
         minWaterLevelCm: MAX_WATER_LEVEL_CM,
       }),
@@ -27,8 +26,7 @@ describe("pump settings validation", () => {
     assert.equal(
       isPumpSettings({
         ...DEFAULT_PUMP_SETTINGS,
-        mode: "manual",
-        manualOn: true,
+        scheduleTime: "00:00",
       }),
       true,
     );
@@ -62,9 +60,22 @@ describe("pump settings validation", () => {
       isPumpSettings({ ...DEFAULT_PUMP_SETTINGS, unexpected: true }),
       false,
     );
+    assert.equal(isPumpSettings({ ...DEFAULT_PUMP_SETTINGS, manualOn: true }), false);
+    assert.equal(isPumpSettings({ ...DEFAULT_PUMP_SETTINGS, mode: "manual" }), false);
+  });
+
+  it("normalizes legacy manual fields while preserving valid schedule settings", () => {
+    assert.deepEqual(
+      normalizePumpSettings({
+        ...DEFAULT_PUMP_SETTINGS,
+        mode: "manual",
+        manualOn: true,
+      }),
+      DEFAULT_PUMP_SETTINGS,
+    );
     assert.equal(
-      isPumpSettings({ ...DEFAULT_PUMP_SETTINGS, manualOn: true }),
-      false,
+      normalizePumpSettings({ ...DEFAULT_PUMP_SETTINGS, scheduleTime: "24:00" }),
+      null,
     );
   });
 });

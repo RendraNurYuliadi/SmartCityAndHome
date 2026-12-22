@@ -88,16 +88,12 @@ const commandsValidator: Document = {
       pump: {
         bsonType: "object",
         required: [
-          "mode",
-          "manualOn",
           "scheduleEnabled",
           "scheduleTime",
           "durationSeconds",
           "minWaterLevelCm",
         ],
         properties: {
-          mode: { enum: ["schedule", "manual"] },
-          manualOn: { bsonType: "bool" },
           scheduleEnabled: { bsonType: "bool" },
           scheduleTime: { bsonType: "string" },
           durationSeconds: { bsonType: ["int", "long"] },
@@ -418,6 +414,15 @@ export async function migrateSensorReadingsValidator(): Promise<void> {
   await db.command({
     collMod: activeReadingsCollectionName,
     validator: readingsValidator,
+  });
+}
+
+export async function migrateDeviceCommandsValidator(): Promise<void> {
+  const db = await getDatabase();
+  await ensureCollections(db);
+  await db.command({
+    collMod: commandsCollectionName,
+    validator: commandsValidator,
   });
 }
 

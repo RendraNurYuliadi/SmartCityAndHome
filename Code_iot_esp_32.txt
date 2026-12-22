@@ -38,8 +38,6 @@ struct PaketPerintah {
   bool temperatureServoOverrideEnabled;
   bool temperatureServoOverride;
   bool pumpSettingsPresent;
-  bool pumpManualMode;
-  bool pumpManualOn;
   bool pumpScheduleEnabled;
   int pumpScheduleHour;
   int pumpScheduleMinute;
@@ -198,8 +196,6 @@ const unsigned long INTERVAL_SERIAL_AIR = 500UL;
 int jadwalPompaJam = 15;
 int jadwalPompaMenit = 55;
 bool jadwalPompaAktif = true;
-bool modePompaManual = false;
-bool perintahPompaManualNyala = false;
 float batasAirCukupCm = 1.0f;
 unsigned int durasiSiramDetik = 10;
 
@@ -212,9 +208,7 @@ const long GMT_OFFSET_DETIK = 7 * 3600;
 const int DAYLIGHT_OFFSET_DETIK = 0;
 
 // Perintah Serial Monitor (115200):
-//   1 = pompa nyala manual, 0 = pompa mati
-//   w = jalankan pengecekan penyiraman SEKARANG (tes tanpa tunggu jam)
-//   j = tampilkan jam sekarang dan jadwal
+//   j = tampilkan jam sekarang dan jadwal pompa
 
 // =================================
 // PENGATURAN BUZZER
@@ -571,7 +565,7 @@ void cekPerintahLampuDariAPI() {
   WiFiClient client;
 #endif
   HTTPClient http;
-  http.setTimeout(1500);
+  http.setTimeout(5000);
 
   if (!http.begin(client, API_COMMANDS_URL)) {
     Serial.println("Gagal memulai koneksi API perintah.");
@@ -600,7 +594,6 @@ void cekPerintahLampuDariAPI() {
         JsonObjectConst pengaturanPompa =
           dokumen["pump"].as<JsonObjectConst>();
         if (!pengaturanPompa.isNull()) {
-          const char* modePompa = pengaturanPompa["mode"] | "";
           const char* waktuJadwal = pengaturanPompa["scheduleTime"] | "";
           bool waktuValid =
             strlen(waktuJadwal) == 5 &&
@@ -615,14 +608,7 @@ void cekPerintahLampuDariAPI() {
             waktuValid ? (waktuJadwal[3] - '0') * 10 + waktuJadwal[4] - '0' : -1;
           int durasiDetik = pengaturanPompa["durationSeconds"] | 0;
           float ambangAir = pengaturanPompa["minWaterLevelCm"] | -1.0f;
-          bool modeValid =
-            strcmp(modePompa, "schedule") == 0 ||
-            strcmp(modePompa, "manual") == 0;
           bool pengaturanValid =
-            modeValid &&
-            pengaturanPompa["manualOn"].is<bool>() &&
-            (strcmp(modePompa, "manual") == 0 ||
-             !pengaturanPompa["manualOn"].as<bool>()) &&
             pengaturanPompa["scheduleEnabled"].is<bool>() &&
             waktuValid &&
             jamJadwal <= 23 &&
@@ -634,8 +620,6 @@ void cekPerintahLampuDariAPI() {
 
           if (pengaturanValid) {
             perintah.pumpSettingsPresent = true;
-            perintah.pumpManualMode = strcmp(modePompa, "manual") == 0;
-            perintah.pumpManualOn = pengaturanPompa["manualOn"].as<bool>();
             perintah.pumpScheduleEnabled =
               pengaturanPompa["scheduleEnabled"].as<bool>();
             perintah.pumpScheduleHour = jamJadwal;
@@ -875,10 +859,6 @@ bool ambilWaktuSekarang(struct tm* waktu) {
 
 void periksaDanSiram(const char* pemicu) {
 
-  if (modePompaManual) {
-    Serial.println("Jadwal diabaikan: pompa sedang dalam mode manual.");
-    return;
-  }
   if (!jadwalPompaAktif) {
     Serial.println("Jadwal diabaikan: jadwal otomatis sedang nonaktif.");
     statusPenyiraman = "schedule_disabled";
@@ -916,7 +896,7 @@ void periksaDanSiram(const char* pemicu) {
     statusPenyiraman = "skipped_low_water";
 
     Serial.println("Hasil           : AIR KURANG, pompa TIDAK menyala");
-    Serial.println("Notifikasi      : admin diminta siram manual");
+    Serial.println("Notifikasi      : admin diberi tahu bahwa ambang air belum tercapai");
   }
 
   Serial.println("================================");
@@ -924,25 +904,11 @@ void periksaDanSiram(const char* pemicu) {
 
 void cekPenyiraman() {
 
-  // 1. Perintah dari Serial Monitor
+  // Perintah diagnostik Serial Monitor
   if (Serial.available() > 0) {
     char perintah = Serial.read();
 
-    if (perintah == '1') {
-      modePompaManual = true;
-      perintahPompaManualNyala = true;
-      pompaOtomatisAktif = false;
-      statusPenyiraman = "manual_on";
-      aturRelayPompa(true);
-    } else if (perintah == '0') {
-      modePompaManual = true;
-      perintahPompaManualNyala = false;
-      pompaOtomatisAktif = false;
-      statusPenyiraman = "manual_off";
-      aturRelayPompa(false);
-    } else if (perintah == 'w') {
-      periksaDanSiram("tes manual (w)");
-    } else if (perintah == 'j') {
+    if (perintah == 'j') {
       struct tm waktu;
       if (ambilWaktuSekarang(&waktu)) {
         Serial.printf("Jam sekarang (WIB): %02d:%02d:%02d\n",
@@ -953,14 +919,13 @@ void cekPenyiraman() {
       Serial.printf("Jadwal pompa: %02d:%02d WIB, %s\n",
                     jadwalPompaJam, jadwalPompaMenit,
                     jadwalPompaAktif ? "aktif" : "nonaktif");
-      Serial.printf("Mode pompa: %s\n",
-                    modePompaManual ? "manual" : "jadwal");
+      Serial.printf("Durasi pompa: %u detik; ambang air: %.1f cm\n",
+                    durasiSiramDetik, batasAirCukupCm);
     }
   }
 
-  // 2. Hentikan pompa setelah durasi siram selesai
-  if (!modePompaManual &&
-      pompaOtomatisAktif &&
+  // Hentikan pompa setelah durasi siram selesai
+  if (pompaOtomatisAktif &&
       millis() - waktuMulaiSiram >= durasiSiramDetik * 1000UL) {
     pompaOtomatisAktif = false;
     statusPenyiraman = "done";
@@ -972,19 +937,18 @@ void cekPenyiraman() {
   if (notifAirKurang &&
       hitungTinggiAir(nilaiAirTerakhir) >= batasAirCukupCm) {
     notifAirKurang = false;
-    if (!modePompaManual &&
-        strcmp(statusPenyiraman, "skipped_low_water") == 0) {
+    if (strcmp(statusPenyiraman, "skipped_low_water") == 0) {
       statusPenyiraman = jadwalPompaAktif ? "idle" : "schedule_disabled";
     }
     Serial.println("Air sudah cukup lagi, notifikasi admin dihapus.");
   }
 
-  // 4. Cek jadwal (sekali per detik)
+  // Cek jadwal (sekali per detik)
   static unsigned long waktuCekJadwalTerakhir = 0;
   if (millis() - waktuCekJadwalTerakhir < 1000UL) return;
   waktuCekJadwalTerakhir = millis();
 
-  if (modePompaManual || !jadwalPompaAktif) return;
+  if (!jadwalPompaAktif) return;
 
   struct tm waktu;
   if (!ambilWaktuSekarang(&waktu)) return;
@@ -1343,10 +1307,7 @@ void terapkanPerintahApiLokal() {
     }
 
     if (perintah.pumpSettingsPresent) {
-      bool sebelumnyaModeManual = modePompaManual;
       bool pengaturanBerubah =
-        modePompaManual != perintah.pumpManualMode ||
-        perintahPompaManualNyala != perintah.pumpManualOn ||
         jadwalPompaAktif != perintah.pumpScheduleEnabled ||
         jadwalPompaJam != perintah.pumpScheduleHour ||
         jadwalPompaMenit != perintah.pumpScheduleMinute ||
@@ -1354,30 +1315,24 @@ void terapkanPerintahApiLokal() {
         batasAirCukupCm != perintah.pumpMinWaterLevelCm;
 
       if (pengaturanBerubah) {
-        modePompaManual = perintah.pumpManualMode;
-        perintahPompaManualNyala = perintah.pumpManualOn;
         jadwalPompaAktif = perintah.pumpScheduleEnabled;
         jadwalPompaJam = perintah.pumpScheduleHour;
         jadwalPompaMenit = perintah.pumpScheduleMinute;
         durasiSiramDetik = perintah.pumpDurationSeconds;
         batasAirCukupCm = perintah.pumpMinWaterLevelCm;
 
-        if (modePompaManual) {
+        if (!jadwalPompaAktif) {
           pompaOtomatisAktif = false;
-          statusPenyiraman =
-            perintahPompaManualNyala ? "manual_on" : "manual_off";
-          if (statusPompa != perintahPompaManualNyala) {
-            aturRelayPompa(perintahPompaManualNyala);
-          }
-        } else {
-          if (sebelumnyaModeManual || !jadwalPompaAktif) {
-            pompaOtomatisAktif = false;
-            if (statusPompa) aturRelayPompa(false);
-          }
-          statusPenyiraman = !jadwalPompaAktif
-            ? "schedule_disabled"
-            : pompaOtomatisAktif ? "watering" : "idle";
+          if (statusPompa) aturRelayPompa(false);
+          statusPenyiraman = "schedule_disabled";
+        } else if (!pompaOtomatisAktif) {
+          statusPenyiraman = "idle";
         }
+        Serial.printf(
+          "Konfigurasi pompa diterapkan: %02d:%02d WIB, %u detik, ambang %.1f cm, jadwal %s\n",
+          jadwalPompaJam, jadwalPompaMenit, durasiSiramDetik,
+          batasAirCukupCm, jadwalPompaAktif ? "aktif" : "nonaktif"
+        );
       }
     }
   }

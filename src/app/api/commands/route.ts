@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { canRoleUpdateDeviceCommands } from "@/lib/auth-policy";
 import { getCommandsCollection } from "@/lib/mongodb";
-import { DEFAULT_PUMP_SETTINGS, isPumpSettings } from "@/lib/pump-control";
+import {
+  DEFAULT_PUMP_SETTINGS,
+  isPumpSettings,
+  normalizePumpSettings,
+} from "@/lib/pump-control";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,13 +18,21 @@ export async function GET() {
     const command = await getCommandsCollection().then((collection) =>
       collection.findOne({ _id: deviceId }),
     );
+    const pump =
+      command?.pump === undefined
+        ? DEFAULT_PUMP_SETTINGS
+        : normalizePumpSettings(command.pump);
+    if (!pump) {
+      throw new Error("Konfigurasi pompa tersimpan tidak valid.");
+    }
+
     return NextResponse.json(
       {
         deviceId,
         rgbLedOn: command?.rgbLedOn ?? false,
         streetLightOverride: command?.streetLightOverride ?? null,
         temperatureServoOverride: command?.temperatureServoOverride ?? null,
-        pump: command?.pump ?? DEFAULT_PUMP_SETTINGS,
+        pump,
         updatedAt: command?.updatedAt ?? null,
       },
       { headers: { "Cache-Control": "no-store" } },
@@ -129,6 +141,13 @@ export async function POST(request: Request) {
     if (!command) {
       throw new Error("Perintah perangkat tidak ditemukan setelah diperbarui.");
     }
+    const pump =
+      command.pump === undefined
+        ? DEFAULT_PUMP_SETTINGS
+        : normalizePumpSettings(command.pump);
+    if (!pump) {
+      throw new Error("Konfigurasi pompa tersimpan tidak valid.");
+    }
 
     return NextResponse.json(
       {
@@ -137,7 +156,7 @@ export async function POST(request: Request) {
         rgbLedOn: command.rgbLedOn,
         streetLightOverride: command?.streetLightOverride ?? null,
         temperatureServoOverride: command?.temperatureServoOverride ?? null,
-        pump: command.pump ?? DEFAULT_PUMP_SETTINGS,
+        pump,
         updatedAt: updates.updatedAt,
       },
       { headers: { "Cache-Control": "no-store" } },
