@@ -918,8 +918,8 @@ function LandingPage({
 
   return (
     <main className="landing-shell min-h-screen">
-      <header className="landing-nav sticky top-0 z-50 border-b backdrop-blur-xl">
-        <div className="landing-nav-inner relative mx-auto flex h-[64px] max-w-7xl items-center justify-between px-3 sm:h-[68px] sm:px-8">
+      <header className="landing-nav sticky top-3 z-50 mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-7xl rounded-2xl border backdrop-blur-xl">
+        <div className="landing-nav-inner relative mx-auto flex h-[64px] w-full items-center justify-between px-3 sm:h-[68px] sm:px-8">
           <a href="#" className="flex shrink-0 items-center gap-2.5" aria-label="Noventra beranda" onClick={closeMobileNav}>
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#b7f36b] text-[#17200f] sm:h-9 sm:w-9">
               <Activity size={18} strokeWidth={2.5} />
@@ -962,7 +962,7 @@ function LandingPage({
           </div>
         </div>
         {mobileNavOpen && (
-          <nav className="landing-mobile-nav absolute left-0 right-0 top-full border-b p-3 shadow-xl md:hidden" aria-label="Navigasi landing page">
+          <nav className="landing-mobile-nav absolute left-0 right-0 top-full rounded-b-2xl border-x border-b p-3 shadow-xl md:hidden" aria-label="Navigasi landing page">
             {sectionLinks.map(({ label, href }) => (
               <a
                 className={`landing-mobile-link ${activeSection === href.slice(1) ? "landing-link-active" : ""}`}
@@ -3465,7 +3465,7 @@ export default function Home() {
         <aside
           id="dashboard-sidebar"
           aria-label="Menu dashboard"
-          className={`sidebar-drawer fixed inset-y-0 left-0 z-50 flex h-screen w-[280px] shrink-0 flex-col border-r border-white/[0.07] bg-[#0b110e] px-5 py-7 transition-[translate,width,padding] duration-300 lg:sticky lg:top-0 lg:z-40 ${sidebarCollapsed ? "lg:w-[76px] lg:px-3" : "lg:w-[248px]"} ${mobileMenuOpen ? "is-open" : ""}`}
+          className={`sidebar-drawer fixed inset-y-0 left-0 z-50 flex h-screen w-[280px] shrink-0 flex-col border border-white/[0.07] bg-[#0b110e] px-5 py-7 shadow-xl transition-[translate,width,padding] duration-300 lg:sticky lg:top-0 lg:z-40 ${sidebarCollapsed ? "lg:w-[76px] lg:px-3" : "lg:w-[248px]"} ${mobileMenuOpen ? "is-open" : ""}`}
         >
           <div className="sidebar-brand-row relative flex h-9 items-center">
             <a
@@ -3600,7 +3600,7 @@ export default function Home() {
         </aside>
 
         <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex min-h-[76px] items-center justify-between border-b border-white/[0.07] bg-[#090e0c]/85 px-4 backdrop-blur-xl sm:px-8">
+          <header className="sticky top-3 z-30 mx-3 mt-3 flex min-h-[76px] items-center justify-between rounded-2xl border border-white/[0.07] bg-[#090e0c]/85 px-4 backdrop-blur-xl sm:mx-5 sm:mt-5 sm:px-8">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setMobileMenuOpen(true)}

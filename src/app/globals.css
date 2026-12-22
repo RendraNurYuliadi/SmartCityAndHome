@@ -1022,10 +1022,13 @@ html[data-theme="dark"] .landing-contact-feedback.error {
 }
 
 .sidebar-drawer {
-  max-width: calc(100vw - 1rem);
-  height: 100vh;
-  height: 100dvh;
-  translate: -100% 0;
+  max-width: calc(100vw - 1.5rem);
+  height: calc(100vh - 1.5rem);
+  height: calc(100dvh - 1.5rem);
+  inset-block: 0.75rem;
+  left: 0.75rem;
+  border-radius: 1.5rem;
+  translate: calc(-100% - 0.75rem) 0;
   transition: translate 300ms ease;
 }
 
@@ -2042,6 +2045,14 @@ html[data-theme="light"] .dashboard-contact-secondary:hover {
 
 @media (min-width: 64rem) {
   .sidebar-drawer {
+    top: 0.75rem;
+    bottom: auto;
+    left: auto;
+    max-width: none;
+    height: calc(100vh - 1.5rem);
+    height: calc(100dvh - 1.5rem);
+    margin-block: 0.75rem;
+    margin-left: 0.75rem;
     translate: 0 0;
   }
 }
